@@ -481,7 +481,11 @@ class LensService : Service() {
     private var cardDst: TextView? = null
     private var cardFoot: View? = null
     private var cardMeta: TextView? = null
-    private var cardCopy: TextView? = null
+
+    /** The two copies: the words that were scanned, and the answer written from them. */
+    private var cardCopyRow: View? = null
+    private var cardCopyOriginal: TextView? = null
+    private var cardCopyTranslation: TextView? = null
     private var cardSpinner: LoadingRing? = null
     private var cardPin: ImageView? = null
     private var cardSpeak: ImageView? = null
@@ -2562,7 +2566,9 @@ class LensService : Service() {
         cardDst = content.findViewById(R.id.dstChip)
         cardFoot = content.findViewById(R.id.footRow)
         cardMeta = content.findViewById(R.id.metaText)
-        cardCopy = content.findViewById(R.id.copyBtn)
+        cardCopyRow = content.findViewById(R.id.copyRow)
+        cardCopyOriginal = content.findViewById(R.id.copyOriginalBtn)
+        cardCopyTranslation = content.findViewById(R.id.copyTranslationBtn)
         cardSpinner = content.findViewById(R.id.statusSpinner)
         cardPin = content.findViewById(R.id.pinBtn)
         cardSpeak = content.findViewById(R.id.speakBtn)
@@ -2575,7 +2581,8 @@ class LensService : Service() {
         val closeBtn = content.findViewById<View>(R.id.closeBtn)
         Press.attach(closeBtn)
         listOfNotNull(
-            cardDst, cardSrc, cardCopy, cardPin, cardSpeak, cardMore, cardStepPrev, cardStepNext,
+            cardDst, cardSrc, cardCopyOriginal, cardCopyTranslation, cardPin, cardSpeak, cardMore,
+            cardStepPrev, cardStepNext,
         ).forEach { Press.attach(it) }
         closeBtn.setOnClickListener { hideCard() }
 
@@ -2594,10 +2601,19 @@ class LensService : Service() {
         cardDst?.setOnClickListener { showLanguageSheet(pickTarget = true) }
         cardSrc?.setOnClickListener { showLanguageSheet(pickTarget = false) }
 
-        // Copy hands over the words that were scanned, not the translation, so
-        // what lands in the clipboard is the original message.
-        cardCopy?.setOnClickListener {
-            cardSourceText.takeIf { it.isNotBlank() }?.let { copyText(it) }
+        // Two copies, both named on the card: what was scanned, and the answer.
+        // The second takes the words that came back uncut, so the clipboard
+        // never holds a line the card had to trim to fit.
+        cardCopyOriginal?.setOnClickListener {
+            cardSourceText.takeIf { it.isNotBlank() }?.let { text ->
+                copyText(text, cardCopyOriginal, UiText.line(this, "Copy original"), "Copied the original")
+            }
+        }
+        cardCopyTranslation?.setOnClickListener {
+            val translation = cardFullText.ifBlank { cardBody?.text?.toString().orEmpty() }
+            translation.takeIf { it.isNotBlank() }?.let { text ->
+                copyText(text, cardCopyTranslation, UiText.line(this, "Copy translation"), "Copied the translation")
+            }
         }
 
         // A touch anywhere else on the screen takes the card away with it, the way
@@ -3029,8 +3045,11 @@ class LensService : Service() {
             add(Languages.label(outcome.detected ?: target))
             if (temporary) add("temporary")
         }.joinToString("  ·  ")
-        cardCopy?.text = "Copy"
-        cardCopy?.setTextColor(lensColor(R.color.card_muted))
+        cardCopyRow?.visibility = View.VISIBLE
+        cardCopyOriginal?.text = UiText.line(this, "Copy original")
+        cardCopyOriginal?.setTextColor(lensColor(R.color.card_muted))
+        cardCopyTranslation?.text = UiText.line(this, "Copy translation")
+        cardCopyTranslation?.setTextColor(lensColor(R.color.card_muted))
 
         // A page that can be walked shows its place, and stays walkable after
         // the answer lands.
@@ -3196,7 +3215,9 @@ class LensService : Service() {
         val speak = content.findViewById<TextView>(R.id.readerSpeak)
         listOf(close, copy, speak).forEach { Press.attach(it) }
         close.setOnClickListener { hideReader() }
-        copy.setOnClickListener { copyText(cardSourceText.ifBlank { full }) }
+        copy.setOnClickListener {
+            copyText(cardSourceText.ifBlank { full }, copy, UiText.line(this, "Copy"), "Copied the original")
+        }
         speak.setOnClickListener { speakCard() }
         // The dim page closes it; the sheet itself must not.
         content.setOnClickListener { hideReader() }
@@ -3341,15 +3362,28 @@ class LensService : Service() {
         cardOriginal?.visibility = View.GONE
         clearWords()
         cardFoot?.visibility = View.GONE
+        cardCopyRow?.visibility = View.GONE
         card?.post { positionCard() }
     }
 
-    private fun copyText(text: String) {
+    /**
+     * One of the card's copies taken.
+     *
+     * The button that was pressed says so for a moment and then goes back to
+     * its name, so a pinned card does not sit there claiming a copy forever.
+     */
+    private fun copyText(text: String, button: TextView? = null, label: String = "Copy", said: String = "Copied") {
         val clipboard = getSystemService(ClipboardManager::class.java)
         clipboard.setPrimaryClip(ClipData.newPlainText("Lucid", text))
-        cardCopy?.text = "Copied"
-        cardCopy?.setTextColor(lensColor(R.color.card_accent))
-        toast(UiText.line(this, "Copied"))
+        if (button != null) {
+            button.text = UiText.line(this, "Copied")
+            button.setTextColor(lensColor(R.color.card_accent))
+            button.postDelayed({
+                button.text = label
+                button.setTextColor(lensColor(R.color.card_muted))
+            }, 1400)
+        }
+        toast(UiText.line(this, said))
     }
 
     /* ── holding the card, and hearing it ───────────────────────────── */

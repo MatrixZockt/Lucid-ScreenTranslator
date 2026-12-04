@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lucid — copying the original, four ways</title>
+<style>
+  :root {
+    --cream-50: #FCF8F1;
+    --cream-100: #F8F2E7;
+    --cream-200: #F1E9DA;
+    --stone-500: #857B6C;
+    --stone-600: #6A6254;
+    --ink-900: #191814;
+    --clay-500: #A46E4B;
+    --clay-600: #8A5A3C;
+    --clay-700: #6E4630;
+    --card-edge: rgba(25, 24, 20, 0.08);
+    --chip-fill: rgba(25, 24, 20, 0.063);
+    --chip-edge: rgba(25, 24, 20, 0.12);
+    --accent-fill: rgba(164, 110, 75, 0.12);
+    --accent-edge: rgba(164, 110, 75, 0.25);
+    --hairline: rgba(25, 24, 20, 0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #141310; color: #EDE6D8;
+    font-family: 'Inter', 'DejaVu Sans', system-ui, sans-serif;
+    padding: 30px 26px 40px; -webkit-font-smoothing: antialiased;
+  }
+  h1 { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+  .sub { color: #948B79; font-size: 12px; line-height: 1.55; margin: 7px 0 24px; max-width: 1140px; }
+  .grid { display: flex; gap: 22px; align-items: flex-start; }
+  .col { width: 300px; }
+  .head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
+  .tag { font-size: 9px; letter-spacing: .1em; font-weight: 700; color: #191814; background: #B9825F; border-radius: 4px; padding: 2px 6px; }
+  h3 { font-size: 13px; font-weight: 650; color: #F3ECDE; }
+  .why { font-size: 10.5px; line-height: 1.5; color: #948B79; margin: 0 0 11px; min-height: 62px; }
+  .cost { font-size: 9.5px; color: #7E7666; margin-top: 9px; line-height: 1.45; }
+
+  .under { background: var(--cream-100); border-radius: 24px; height: 490px; position: relative; overflow: hidden; box-shadow: 0 14px 34px rgba(0,0,0,.5); }
+  .under-bar { display: flex; justify-content: space-between; font-size: 8px; color: var(--stone-500); padding: 9px 16px 0; }
+  .under-page { padding: 16px 18px; }
+  .under-kicker { font-size: 7.5px; letter-spacing: .16em; color: var(--clay-600); font-weight: 700; }
+  .under-title { font-size: 15px; font-weight: 650; color: var(--ink-900); letter-spacing: -.01em; margin: 5px 0 9px; line-height: 1.2; }
+  .uline { height: 5px; border-radius: 3px; background: rgba(25,24,20,.10); margin-bottom: 6px; }
+  .uline.s { width: 62%; }
+
+  .card { position: absolute; left: 12px; right: 12px; top: 118px; background: var(--cream-50); border: 1px solid var(--card-edge); border-radius: 19px; padding: 14px 16px 12px; box-shadow: 0 18px 40px rgba(25,24,20,.22), 0 2px 6px rgba(25,24,20,.10); }
+
+  .status { display: flex; align-items: center; gap: 8px; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--clay-500); flex: none; }
+  .status-label { font-size: 9px; letter-spacing: .22em; color: var(--stone-600); font-weight: 600; }
+  .meta-inline { font-size: 9px; letter-spacing: .06em; color: var(--stone-500); margin-left: auto; white-space: nowrap; }
+  .glyph { color: var(--stone-500); font-size: 11px; line-height: 1; flex: none; }
+  svg { display: block; }
+  .x { color: var(--stone-500); font-size: 12px; flex: none; }
+
+  .langs { display: flex; align-items: center; gap: 7px; margin-top: 11px; }
+  .chip { height: 22px; border-radius: 999px; display: inline-flex; align-items: center; padding: 0 9px; font-size: 10px; color: var(--stone-600); background: var(--chip-fill); border: 1px solid var(--chip-edge); }
+  .chip.to { color: var(--clay-700); background: var(--accent-fill); border-color: var(--accent-edge); }
+  .arrow { font-size: 11px; color: var(--stone-500); }
+
+  .body { font-size: 16px; line-height: 1.34; color: var(--ink-900); margin-top: 12px; letter-spacing: -.005em; }
+  .orig { font-size: 12px; line-height: 1.4; color: var(--stone-500); margin-top: 8px; }
+
+  .foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+  .meta { font-size: 9px; letter-spacing: .06em; color: var(--stone-500); flex: 1; white-space: nowrap; }
+
+  .pill { height: 28px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; padding: 0 13px; font-size: 10.5px; color: var(--stone-600); background: var(--chip-fill); border: 1px solid var(--chip-edge); white-space: nowrap; flex: none; }
+  .pill.icon { width: 30px; padding: 0; }
+  .pill.grow { flex: 1; padding: 0 8px; font-size: 10px; }
+  .pill.split { flex: 1; padding: 0; }
+  .pill.split span { flex: 1; text-align: center; padding: 0 4px; }
+  .pill.split span + span { border-left: 1px solid rgba(25, 24, 20, .16); }
+  .pill.accent { color: var(--clay-700); background: var(--accent-fill); border-color: var(--accent-edge); }
+
+  .under-orig { position: relative; margin-top: 8px; }
+  .wash { background: rgba(179,157,124,.34); border-radius: 3px; padding: 1px 2px; }
+  .copied-tag { display: block; margin-top: 6px; font-size: 8px; letter-spacing: .12em; text-transform: uppercase; color: var(--clay-700); background: var(--accent-fill); border-radius: 4px; padding: 2px 5px; width: fit-content; }
+
+  .sheet { position: absolute; left: 12px; right: 12px; bottom: 42px; background: var(--cream-50); border: 1px solid var(--card-edge); border-radius: 19px; padding: 12px 14px 10px; box-shadow: 0 -10px 34px rgba(25,24,20,.18), 0 2px 8px rgba(25,24,20,.12); }
+  .sheet-title { font-size: 8.5px; letter-spacing: .16em; color: var(--stone-500); font-weight: 700; margin-bottom: 5px; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 9px 0; }
+  .row + .row { border-top: 1px solid var(--hairline); }
+  .row-lang { font-size: 8.5px; letter-spacing: .1em; color: var(--stone-500); text-transform: uppercase; flex: none; width: 60px; }
+  .row-text { font-size: 11.5px; color: var(--ink-900); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row-glyph { font-size: 13px; color: var(--clay-600); flex: none; }
+</style>
+</head>
+<body>
+  <h1>Lucid — copying the original, four ways</h1>
+  <p class="sub">
+    Today the card's single <b>Copy</b> already takes the words that were scanned, and there is no way to take the
+    translation — nothing is broken, but nothing says which one you are about to get. These four make the choice
+    visible; they differ only in where it is asked and what it costs.
+  </p>
+
+  <div class="grid">
+
+    <!-- A -->
+    <div class="col">
+      <div class="head"><span class="tag">A</span><h3>Two buttons in the foot</h3></div>
+      <p class="why">Both copies are one tap and named outright, side by side and equal width. The foot grows a second row so nothing is squeezed or dropped.</p>
+      <div class="under">
+        <div class="under-bar"><span>9:41</span><span>▮▮▮</span></div>
+        <div class="under-page">
+          <div class="under-kicker">LA CIUDAD</div>
+          <div class="under-title">Cocina abierta hasta medianoche</div>
+          <div class="uline"></div><div class="uline"></div><div class="uline s"></div>
+        </div>
+        <div class="card">
+          <div class="status">
+            <span class="dot"></span><span class="status-label">READY</span>
+            <span class="glyph" style="margin-left:auto">⌖</span><span class="x">✕</span>
+          </div>
+          <div class="langs">
+            <span class="chip">Detected</span><span class="arrow">→</span><span class="chip to">English</span>
+          </div>
+          <div class="body">The kitchen closes at half past ten, but the bar stays open until midnight.</div>
+          <div class="orig">La cocina cierra a las diez y media, pero el bar queda abierto hasta medianoche.</div>
+          <div class="foot"><span class="meta">online · Spanish</span></div>
+          <div class="foot" style="margin-top:6px">
+            <span class="pill icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg></span>
+            <span class="pill grow">Copy original</span>
+            <span class="pill grow">Copy translation</span>
+          </div>
+        </div>
+      </div>
+      <div class="cost">1 tap · explicit · the foot is two rows tall</div>
+    </div>
+
+    <!-- B -->
+    <div class="col">
+      <div class="head"><span class="tag">B</span><h3>One split button</h3></div>
+      <p class="why">Still a single control in the foot with a hairline through the middle: the left half takes what was scanned, the right half the translation. The foot keeps its height.</p>
+      <div class="under">
+        <div class="under-bar"><span>9:41</span><span>▮▮▮</span></div>
+        <div class="under-page">
+          <div class="under-kicker">LA CIUDAD</div>
+          <div class="under-title">Cocina abierta hasta medianoche</div>
+          <div class="uline"></div><div class="uline"></div><div class="uline s"></div>
+        </div>
+        <div class="card">
+          <div class="status">
+            <span class="dot"></span><span class="status-label">READY</span>
+            <span class="glyph" style="margin-left:auto">⌖</span><span class="x">✕</span>
+          </div>
+          <div class="langs">
+            <span class="chip">Detected</span><span class="arrow">→</span><span class="chip to">English</span>
+          </div>
+          <div class="body">The kitchen closes at half past ten, but the bar stays open until midnight.</div>
+          <div class="orig">La cocina cierra a las diez y media, pero el bar queda abierto hasta medianoche.</div>
+          <div class="foot">
+            <span class="meta">online</span>
+            <span class="pill split"><span>Original</span><span>Translation</span></span>
+            <span class="pill icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="cost">1 tap · compact · two 28dp targets inside one pill</div>
+    </div>
+
+    <!-- C -->
+    <div class="col">
+      <div class="head"><span class="tag">C</span><h3>Press the line you want</h3></div>
+      <p class="why">No new button: a long press on either line copies that line and washes it for a moment. The foot's pill stays single and now says which line it takes. Shown mid-press.</p>
+      <div class="under">
+        <div class="under-bar"><span>9:41</span><span>▮▮▮</span></div>
+        <div class="under-page">
+          <div class="under-kicker">LA CIUDAD</div>
+          <div class="under-title">Cocina abierta hasta medianoche</div>
+          <div class="uline"></div><div class="uline"></div><div class="uline s"></div>
+        </div>
+        <div class="card">
+          <div class="status">
+            <span class="dot"></span><span class="status-label">READY</span>
+            <span class="glyph" style="margin-left:auto">⌖</span><span class="x">✕</span>
+          </div>
+          <div class="langs">
+            <span class="chip">Detected</span><span class="arrow">→</span><span class="chip to">English</span>
+          </div>
+          <div class="body">The kitchen closes at half past ten, but the bar stays open until midnight.</div>
+          <div class="orig under-orig">
+            <span class="wash">La cocina cierra a las diez y media, pero el bar queda abierto hasta medianoche.</span>
+            <span class="copied-tag">Copied original</span>
+          </div>
+          <div class="foot">
+            <span class="meta">online · Spanish</span>
+            <span class="pill icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg></span>
+            <span class="pill">Copy translation</span>
+          </div>
+        </div>
+      </div>
+      <div class="cost">1 long press · nothing added to the card · the affordance is invisible until it is used</div>
+    </div>
+
+    <!-- D -->
+    <div class="col">
+      <div class="head"><span class="tag">D</span><h3>Copy opens a small sheet</h3></div>
+      <p class="why">The card stays exactly as it is now; Copy lifts a two-row sheet: language on the left, the line in the middle, the copy glyph on the right. Room to grow — share, hear it.</p>
+      <div class="under">
+        <div class="under-bar"><span>9:41</span><span>▮▮▮</span></div>
+        <div class="under-page">
+          <div class="under-kicker">LA CIUDAD</div>
+          <div class="under-title">Cocina abierta hasta medianoche</div>
+          <div class="uline"></div><div class="uline"></div><div class="uline s"></div>
+        </div>
+        <div class="card">
+          <div class="status">
+            <span class="dot"></span><span class="status-label">READY</span>
+            <span class="glyph" style="margin-left:auto">⌖</span><span class="x">✕</span>
+          </div>
+          <div class="langs">
+            <span class="chip">Detected</span><span class="arrow">→</span><span class="chip to">English</span>
+          </div>
+          <div class="body">The kitchen closes at half past ten.</div>
+          <div class="orig">La cocina cierra a las diez y media.</div>
+          <div class="foot">
+            <span class="meta">online · Spanish</span>
+            <span class="pill icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path d="M17 8.5a5 5 0 0 1 0 7"/></svg></span>
+            <span class="pill accent">Copy</span>
+          </div>
+        </div>
+        <div class="sheet">
+          <div class="sheet-title">COPY</div>
+          <div class="row">
+            <span class="row-lang">Spanish</span>
+            <span class="row-text">La cocina cierra a las diez y media.</span>
+            <span class="row-glyph"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6.5A2.5 2.5 0 0 0 4 5.5v6A2.5 2.5 0 0 0 6.5 14"/></svg></span>
+          </div>
+          <div class="row">
+            <span class="row-lang">English</span>
+            <span class="row-text">The kitchen closes at half past ten.</span>
+            <span class="row-glyph"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M15 5.5A2.5 2.5 0 0 0 12.5 3H6.5A2.5 2.5 0 0 0 4 5.5v6A2.5 2.5 0 0 0 6.5 14"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="cost">2 taps · the card never changes · one more surface to dismiss</div>
+    </div>
+
+  </div>
+</body>
+</html>
