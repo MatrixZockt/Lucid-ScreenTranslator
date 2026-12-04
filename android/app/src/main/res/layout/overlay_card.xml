@@ -267,17 +267,41 @@
             android:padding="7dp"
             android:src="@drawable/ic_sound" />
 
+    </LinearLayout>
+
+    <!-- Two copies, named: the words that were scanned and the answer. One tap
+         each, side by side, so nothing has to be guessed from a single "Copy". -->
+    <LinearLayout
+        android:id="@+id/copyRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
         <TextView
-            android:id="@+id/copyBtn"
-            android:layout_width="wrap_content"
+            android:id="@+id/copyOriginalBtn"
+            android:layout_width="0dp"
             android:layout_height="28dp"
+            android:layout_weight="1"
             android:background="@drawable/btn_lens_ghost"
             android:fontFamily="@font/lucid_sans"
             android:gravity="center"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:text="Copy"
+            android:text="Copy original"
             android:textColor="@color/card_muted"
-            android:textSize="10.5sp" />
+            android:textSize="10sp" />
+
+        <TextView
+            android:id="@+id/copyTranslationBtn"
+            android:layout_width="0dp"
+            android:layout_height="28dp"
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_lens_ghost"
+            android:fontFamily="@font/lucid_sans"
+            android:gravity="center"
+            android:text="Copy translation"
+            android:textColor="@color/card_muted"
+            android:textSize="10sp" />
     </LinearLayout>
 </LinearLayout>
