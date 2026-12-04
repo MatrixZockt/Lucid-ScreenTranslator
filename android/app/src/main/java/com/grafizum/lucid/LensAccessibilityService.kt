@@ -6,6 +6,7 @@ import android.accessibilityservice.AccessibilityService.TakeScreenshotCallback
 import android.app.KeyguardManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Point
 import android.graphics.Rect
@@ -17,6 +18,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.Display
+import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
@@ -114,6 +116,18 @@ class LensAccessibilityService : AccessibilityService() {
         private const val WEB_CJK_ROOMY_SPACING = 1.55f
 
         fun isRunning(): Boolean = instance != null
+
+        /**
+         * The window manager an accessibility service draws through.
+         *
+         * A window added with this one may be typed as an accessibility overlay,
+         * which is the only kind Android keeps above the notification shade —
+         * the lens is useful exactly while the shade is being pulled down, so
+         * that is where it belongs. Null when the service is not attached, and
+         * the lens then falls back to the ordinary overlay window.
+         */
+        fun lensWindowManager(): WindowManager? =
+            instance?.getSystemService(WindowManager::class.java)
 
         /** Whether the user has switched the service on, even if it isn't bound yet. */
         fun isEnabled(context: Context): Boolean {
@@ -223,6 +237,10 @@ class LensAccessibilityService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        // The lens's windows are drawn through this service when it is attached,
+        // so they are torn down with it. Stop the lens rather than leave it
+        // believing it still has something on screen.
+        if (instance != null) stopService(Intent(this, LensService::class.java))
         instance = null
         handler.removeCallbacks(rulesWatch)
         Log.i("LucidA11y", "destroyed")

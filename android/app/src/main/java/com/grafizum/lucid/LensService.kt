@@ -384,6 +384,14 @@ class LensService : Service() {
     }
 
     private lateinit var wm: WindowManager
+
+    /**
+     * True when the windows are drawn through the accessibility service, which
+     * is the only way Android keeps them above the notification shade. False
+     * when that service is not attached and the lens falls back to an ordinary
+     * overlay window, which the shade covers.
+     */
+    private var aboveSystemUi = false
     private var capturer: ScreenCapturer? = null
     private var translator: VisionTranslator? = null
 
@@ -593,7 +601,12 @@ class LensService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        wm = getSystemService(WindowManager::class.java)
+        // The shade is where a translated line is often read from, so the lens
+        // is drawn through the accessibility service whenever it is attached:
+        // that window type is the only one Android keeps on top of system UI.
+        val top = LensAccessibilityService.lensWindowManager()
+        aboveSystemUi = top != null
+        wm = top ?: getSystemService(WindowManager::class.java)
         screenSize().also { screenW = it.x; screenH = it.y }
         bubbleSize = dp(42)
         styledDark = ThemeChoice.isDark(this)
@@ -3540,14 +3553,19 @@ class LensService : Service() {
         height: Int,
         flags: Int,
     ): WindowManager.LayoutParams {
-        // TYPE_APPLICATION_OVERLAY is the Android 8 window type; before it,
-        // TYPE_PHONE is the one an app holding SYSTEM_ALERT_WINDOW may use to
-        // float above other apps.
-        val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-        } else {
-            @Suppress("DEPRECATION")
-            WindowManager.LayoutParams.TYPE_PHONE
+        // An accessibility overlay is the one window Android keeps above the
+        // notification shade, and it may only be added through the
+        // accessibility service's own window manager. Falling back: the
+        // Android 8 overlay type, and before it TYPE_PHONE, which an app
+        // holding SYSTEM_ALERT_WINDOW may use to float above other apps.
+        val type = when {
+            aboveSystemUi -> WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O ->
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else -> {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
         }
         val params = WindowManager.LayoutParams(
             width,
