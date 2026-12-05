@@ -88,7 +88,6 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var appLangName: TextView
     private lateinit var appLangHint: TextView
     private lateinit var appLangPack: ImageView
-    private lateinit var appLangState: TextView
 
     /**
      * The pack the app language is waiting on. The fetch itself belongs to
@@ -104,6 +103,16 @@ class SettingsActivity : AppCompatActivity() {
             if (pack == AppLanguage.Pack.READY) {
                 UiText.apply(this@SettingsActivity, findViewById(R.id.settingsRoot))
             }
+        }
+
+        /**
+         * The row's sentence says whether this page is still being filled, so it
+         * is redrawn when that changes too — the pack may be on its way without
+         * any pack state moving.
+         */
+        override fun onPageFill(code: String, fill: UiText.Fill, done: Int, total: Int) {
+            if (code != Prefs.uiLanguage(this@SettingsActivity)) return
+            paintAppLanguage()
         }
     }
 
@@ -191,7 +200,9 @@ class SettingsActivity : AppCompatActivity() {
         appLangName = findViewById(R.id.settingsAppLangName)
         appLangHint = findViewById(R.id.settingsAppLangHint)
         appLangPack = findViewById(R.id.settingsAppLangPack)
-        appLangState = findViewById(R.id.settingsAppLangState)
+        // The dotted field under the two translation ends takes this page's
+        // corner, not the sheet's, so it sits in the column as a card.
+        findViewById<DottedBand>(R.id.settingsDots).cornerDp = 16f
         appsWarn = findViewById(R.id.settingsAppsWarn)
         appsList = findViewById(R.id.settingsAppsList)
         appsEmpty = findViewById(R.id.appsEmpty)
@@ -222,9 +233,9 @@ class SettingsActivity : AppCompatActivity() {
             "Turn one on and the lens comes up over that app whenever it reaches the front — a chat, a game, a page you read every morning. Off is the app left alone. A switch only brings the lens up: nothing is read until you drag it onto something, and it still closes when you clear it. An app you have read into its own language shows a small cross on its row — tap it to forget that app's language and take the page's default back. Nothing else moves.",
         )
 
-        // App language: the row is the pick and the arrow is the retry. The
-        // words are fetched the moment a language is picked, so nobody has to
-        // find the arrow to make the choice true.
+        // App language: the row is the pick and the arrow keeps the whole word
+        // list on the phone for offline use. Pages translate themselves after a
+        // pick, so the arrow is never needed to make the choice true.
         val appLang = findViewById<View>(R.id.settingsAppLang)
         Press.attachAll(appLang, appLangPack)
         appLang.setOnClickListener { showAppLanguageDialog() }
@@ -312,7 +323,9 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Back from Android's own screens: the switches may have moved.
+        // Back from Android's own screens: the switches may have moved, and the
+        // label that stood over the accessibility list is no longer needed.
+        SetupNudge.hide()
         // A connection that came back is the app language arriving by itself.
         AppLanguage.retryIfOnline(this, Prefs.uiLanguage(this))
         refresh()
@@ -544,7 +557,9 @@ class SettingsActivity : AppCompatActivity() {
             Uri.parse("package:$packageName"),
         )
         runCatching { overlayLauncher.launch(intent) }
-            .onFailure { say("Couldn't open Settings — find Lucid under Display over other apps.") }
+            .onFailure {
+                say(UiText.line(this, "Couldn't open Settings — find Lucid under Display over other apps."))
+            }
     }
 
     private fun openAccessibilitySettings() {
@@ -561,7 +576,7 @@ class SettingsActivity : AppCompatActivity() {
         }
         if (opened.isFailure) {
             say(UiText.line(this, "Couldn't open Accessibility settings — find Lucid in Settings › Accessibility."))
-        } else {
+        } else if (!SetupNudge.show(this)) {
             Toast.makeText(
                 this,
                 UiText.line(
@@ -612,7 +627,9 @@ class SettingsActivity : AppCompatActivity() {
             manager.createScreenCaptureIntent()
         }
         runCatching { projectionLauncher.launch(intent) }
-            .onFailure { say("Couldn't ask for the screen — try again from Lucid's home page.") }
+            .onFailure {
+                say(UiText.line(this, "Couldn't ask for the screen — try again from Lucid's home page."))
+            }
     }
 
     /** Android 14 can be asked for the whole display by name, so its dialog never
@@ -629,12 +646,12 @@ class SettingsActivity : AppCompatActivity() {
      */
     private fun addQuickButton() {
         if (!Capabilities.offersQuickButton) {
-            say("Open the shade, tap the pencil, and drag Lucid into your quick buttons.")
+            say(UiText.line(this, "Open the shade, tap the pencil, and drag Lucid into your quick buttons."))
             return
         }
         val manager = getSystemService(StatusBarManager::class.java)
         if (manager == null) {
-            say("This phone has no quick buttons to add to.")
+            say(UiText.line(this, "This phone has no quick buttons to add to."))
             return
         }
         manager.requestAddTileService(
@@ -647,13 +664,13 @@ class SettingsActivity : AppCompatActivity() {
                 when (result) {
                     StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED -> {
                         Prefs.setTileAdded(this, true)
-                        say("Lucid is in your quick buttons — tap it from the shade.")
+                        say(UiText.line(this, "Lucid is in your quick buttons — tap it from the shade."))
                     }
                     StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> {
                         Prefs.setTileAdded(this, true)
-                        say("Lucid is already in your quick buttons.")
+                        say(UiText.line(this, "Lucid is already in your quick buttons."))
                     }
-                    else -> say("Not added — the shade's pencil can still drag it in.")
+                    else -> say(UiText.line(this, "Not added — the shade's pencil can still drag it in."))
                 }
                 refresh()
             }
@@ -679,49 +696,55 @@ class SettingsActivity : AppCompatActivity() {
         appLangPack.alpha = if (fetching) 0.4f else 1f
         appLangPack.isEnabled = !ready && !fetching
         appLangPack.contentDescription = when {
-            ready -> "$name is on this phone"
-            else -> "Download $name"
+            ready -> UiText.line(this, "%s is on this phone", name)
+            else -> UiText.line(this, "Download %s", name)
         }
+        // The card's own sentence is the status: there is no second line under
+        // it, so everything this row has to report — a page translating, a pack
+        // being downloaded for offline use, a refusal that needs a retry — is
+        // said here, where the language is named.
+        val notice = AppLanguage.notice(this, code)
+        val pageWorking = UiText.pageFill(code) == UiText.Fill.WORKING
+        val (doneLines, totalLines) = AppLanguage.progress()
         appLangHint.text = when {
-            builtIn -> "The app's own words — English is built in."
-            fetching -> UiText.t(this, "appLang.fetching", name)
+            builtIn -> UiText.line(this, "The app's own words — English is built in.")
+            // The arrow's job, said with its count: a whole language is a
+            // minute of requests, and a number moving is the difference between
+            // "downloading" and a page that looks stuck.
+            fetching -> if (totalLines > 0) {
+                UiText.line(
+                    this,
+                    "Downloading %s for offline use… %d/%d",
+                    name,
+                    doneLines,
+                    totalLines,
+                )
+            } else {
+                UiText.line(this, "Downloading %s for offline use…", name)
+            }
+            // The page in front being made, and the engine saying no: the same
+            // sentence the corner uses, so the two cannot disagree about why a
+            // language is not reading yet.
+            pageWorking || pack == AppLanguage.Pack.FAILED ->
+                notice ?: UiText.t(this, "appLang.fetching", name)
             ready -> UiText.t(this, "appLang.onPhone", name)
+            // Not a fault: the arrow beside this sentence is what keeps the
+            // whole language here, and the sentence says so.
             else -> UiText.t(this, "appLang.notOnPhone", name)
         }
-        paintAppLangState(code, pack)
-    }
-
-    /**
-     * The small line under the row: silent while the words are here, a count
-     * while they are being fetched, and — the one case that needs a person —
-     * the reason they are not. A language cannot be translated over a phone
-     * with no connection, so it says so where the choice was made. The words
-     * are [AppLanguage.notice]'s, so the tour says the same thing.
-     */
-    private fun paintAppLangState(code: String, pack: AppLanguage.Pack) {
-        val text = AppLanguage.notice(this, code)
-        appLangState.visibility = if (text == null) View.GONE else View.VISIBLE
-        if (text == null) return
-        appLangState.text = text
-        val icon = when (pack) {
-            AppLanguage.Pack.FETCHING -> 0
-            AppLanguage.Pack.FAILED ->
-                if (AppLanguage.online(this)) R.drawable.ic_download else R.drawable.ic_qs_wifi
-            else -> R.drawable.ic_download
-        }
-        appLangState.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
     }
 
     private fun showAppLanguageDialog() {
         // Named for what it is here: this is the app's own language, not the
         // language a read comes out as. The row below opens that one.
         pickerSheet("APP LANGUAGE", Prefs.uiLanguage(this)) { lang ->
-            // Fetched first, so the rebuild the choice causes already has the
-            // words to draw: the screen comes back in the language the chip
-            // says, not in English with a language's name on it.
-            AppLanguage.ensure(this, lang.code)
-            AppLanguage.choose(this, lang.code)
-            paintAppLanguage()
+            // The rebuild the choice causes asks for this page's own lines as
+            // it draws, so there is nothing to wait for here: the rows fill
+            // themselves in a beat after the chip changes, and the arrow is
+            // only for keeping the whole list on the phone. The pick is still
+            // checked first, so a language that cannot be made says so instead
+            // of leaving the rows English on a promise.
+            LanguageSwitch.start(this, lang.code) { paintAppLanguage() }
         }
     }
 
@@ -748,15 +771,16 @@ class SettingsActivity : AppCompatActivity() {
         val seam = findViewById<View>(R.id.settingsSwap)
         seam.isClickable = pinned != null
         seam.isFocusable = pinned != null
-        seam.contentDescription = if (pinned == null) null else "Swap the two languages"
+        seam.contentDescription =
+            if (pinned == null) null else UiText.line(this, "Swap the two languages")
         // Only the glyph dims. Dimming the ring itself made it see-through, and
         // the seam behind it showed straight through the circle.
         findViewById<View>(R.id.settingsSwapGlyph).alpha = if (pinned == null) 0.45f else 1f
         findViewById<View>(R.id.settingsSource).contentDescription =
             if (pinned == null) {
-                "Translate from: auto recognize. Every read works its language out. Tap to pin one."
+                UiText.line(this, "Translate from: auto recognize. Every read works its language out. Tap to pin one.")
             } else {
-                "Translate from ${Languages.label(pinned)}. Tap to change it."
+                UiText.line(this, "Translate from %s. Tap to change it.", Languages.label(pinned))
             }
     }
 
@@ -766,7 +790,7 @@ class SettingsActivity : AppCompatActivity() {
         targetName.text = Languages.nativeShort(code)
         paintCode(targetCode, code, accent = true)
         findViewById<View>(R.id.settingsTarget).contentDescription =
-            "Translate into ${Languages.label(code)}. Tap to change it."
+            UiText.line(this, "Translate into %s. Tap to change it.", Languages.label(code))
     }
 
     /**
@@ -809,7 +833,7 @@ class SettingsActivity : AppCompatActivity() {
         Prefs.setTargetLanguage(this, from)
         paintSource()
         paintTarget()
-        say("${Languages.label(into)} → ${Languages.label(from)}")
+        say(UiText.line(this, "%s → %s", Languages.label(into), Languages.label(from)))
     }
 
     /**
@@ -870,6 +894,7 @@ class SettingsActivity : AppCompatActivity() {
             current,
             title = title,
             includeAuto = includeAuto,
+            bandCornerDp = 16f,
         ) { lang ->
             onPick(lang)
             dialog.dismiss()
@@ -1052,14 +1077,27 @@ class SettingsActivity : AppCompatActivity() {
                 marginStart = dp(8)
                 marginEnd = dp(2)
             }
-            contentDescription =
-                "Clear ${Languages.label(own)} for ${entry.label} — its reads go back to $fallback"
+            contentDescription = UiText.line(
+                this@SettingsActivity,
+                "Clear %s for %s — its reads go back to %s",
+                Languages.label(own),
+                entry.label,
+                fallback,
+            )
             Press.attach(this)
             setOnClickListener {
                 Prefs.clearTargetFor(this@SettingsActivity, entry.pkg)
                 // The cross carries no word of what it removes, so the answer
                 // says both halves: what was forgotten, and what is back.
-                say("${Languages.label(own)} forgotten — ${entry.label} reads into $fallback")
+                say(
+                    UiText.line(
+                        this@SettingsActivity,
+                        "%s forgotten — %s reads into %s",
+                        Languages.label(own),
+                        entry.label,
+                        fallback,
+                    ),
+                )
                 paintApps()
             }
         }
@@ -1115,7 +1153,8 @@ class SettingsActivity : AppCompatActivity() {
             isChecked = Prefs.autoOpenIn(this@SettingsActivity, entry.pkg)
             thumbTintList = ContextCompat.getColorStateList(this@SettingsActivity, R.color.rules_thumb)
             trackTintList = ContextCompat.getColorStateList(this@SettingsActivity, R.color.rules_track)
-            contentDescription = "Open the lens over ${entry.label}"
+            contentDescription =
+                UiText.line(this@SettingsActivity, "Open the lens over %s", entry.label)
         }
         toggle.setOnCheckedChangeListener { _, on ->
             Prefs.setAutoApp(this, entry.pkg, on)

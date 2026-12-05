@@ -455,7 +455,10 @@ class OnboardingScene @JvmOverloads constructor(
             withAlpha(accent, 0.95f * alpha), m(11f), Paint.Align.CENTER,
         )
         label(canvas, panel.left + m(55f), bar + m(12f), "Anna", withAlpha(ink, alpha), m(13.5f))
-        label(canvas, panel.left + m(55f), bar + m(24f), "Japanese", withAlpha(faint, alpha), m(9f))
+        label(
+            canvas, panel.left + m(55f), bar + m(24f), UiText.line(context, "Japanese"),
+            withAlpha(faint, alpha), m(9f),
+        )
         line.strokeWidth = m(1.1f)
         line.color = withAlpha(muted, 0.7f * alpha)
         canvas.drawRoundRect(
@@ -463,7 +466,7 @@ class OnboardingScene @JvmOverloads constructor(
             m(9f), m(9f), line,
         )
         label(
-            canvas, panel.right - m(30.5f), bar + m(17f), "Call",
+            canvas, panel.right - m(30.5f), bar + m(17f), UiText.line(context, "Call"),
             withAlpha(muted, 0.9f * alpha), m(8f), Paint.Align.CENTER,
         )
 
@@ -472,14 +475,14 @@ class OnboardingScene @JvmOverloads constructor(
 
         // today's divider
         text.textSize = m(8.5f)
-        val chipW = text.measureText("TODAY") + m(18f)
+        val chipW = text.measureText(UiText.line(context, "TODAY")) + m(18f)
         fill.color = withAlpha(band, 0.9f * alpha)
         canvas.drawRoundRect(
             panel.centerX() - chipW / 2f, bar + m(38f),
             panel.centerX() + chipW / 2f, bar + m(52f), m(7f), m(7f), fill,
         )
         label(
-            canvas, panel.centerX(), bar + m(47.5f), "TODAY",
+            canvas, panel.centerX(), bar + m(47.5f), UiText.line(context, "TODAY"),
             withAlpha(faint, alpha), m(8.5f), Paint.Align.CENTER,
         )
 
@@ -642,7 +645,7 @@ class OnboardingScene @JvmOverloads constructor(
         )
         label(
             canvas, fieldLeft + m(16f), (fieldTop + fieldBottom) / 2f + m(3.2f),
-            "Message", withAlpha(faint, 0.95f * alpha), m(12f),
+            UiText.line(context, "Message"), withAlpha(faint, 0.95f * alpha), m(12f),
         )
 
         // the send button: the one clay surface on the thread
@@ -700,7 +703,10 @@ class OnboardingScene @JvmOverloads constructor(
         // the pitch, in the app's own words
         wrap(
             canvas,
-            "Reads whatever the lens sits over — WhatsApp, a browser, any app — and translates it in place.",
+            UiText.line(
+                context,
+                "Reads whatever the lens sits over — WhatsApp, a browser, any app — and translates it in place.",
+            ),
             left, panel.top + m(96f), right - left, m(17f), withAlpha(muted, alpha), m(12f),
         )
 
@@ -718,7 +724,10 @@ class OnboardingScene @JvmOverloads constructor(
         val cardLeft = left + m(20f)
         val cardRight = right - m(20f)
         val cardTop = bandTop + m(10f)
-        label(canvas, cardLeft, cardTop + m(24f), "TRANSLATE INTO", withAlpha(faint, alpha), m(9f))
+        label(
+            canvas, cardLeft, cardTop + m(24f), UiText.line(context, "TRANSLATE INTO"),
+            withAlpha(faint, alpha), m(9f),
+        )
         // The setting itself, never an example: a tour showing "English" over a
         // lens set to Japanese is a picture of a different app.
         label(
@@ -728,7 +737,10 @@ class OnboardingScene @JvmOverloads constructor(
         fill.color = withAlpha(divider, alpha)
         canvas.drawRect(cardLeft, cardTop + m(36f), cardRight, cardTop + m(37f), fill)
 
-        val rows = arrayOf("Float over other apps" to "Allowed", "Text access" to "Allow")
+        val rows = arrayOf(
+            UiText.line(context, "Float over other apps") to UiText.line(context, "Allowed"),
+            UiText.line(context, "Text access") to UiText.line(context, "Allow"),
+        )
         rows.forEachIndexed { index, row ->
             val rowTop = cardTop + m(50f) + m(40f) * index
             fill.color = withAlpha(if (index == 0) color(R.color.olive_600) else dot, alpha)
@@ -803,7 +815,7 @@ class OnboardingScene @JvmOverloads constructor(
         // the words the control carries
         label(
             canvas, left + inset + 2 * radius + m(15f), ky + m(4f),
-            if (t < 0.30f) "Start the lens" else "Stop the lens",
+            if (t < 0.30f) UiText.t(context, "tour.start") else UiText.line(context, "Stop the lens"),
             withAlpha(muted, fade * (1f - seg(t, 0.10f, 0.24f))), m(13.5f),
         )
 
@@ -905,7 +917,7 @@ class OnboardingScene @JvmOverloads constructor(
 
     /** The toast the service shows when the hold lands: paused, and how to wake it. */
     private fun drawPauseToast(canvas: Canvas, alpha: Float) =
-        drawToast(canvas, "Lens paused — hold to wake it", alpha)
+        drawToast(canvas, UiText.line(context, "Lens paused — hold to wake it"), alpha)
 
     /** An Android toast at the foot of the screen: a dark pill holding one line. */
     private fun drawToast(canvas: Canvas, message: String, alpha: Float) {
@@ -924,7 +936,8 @@ class OnboardingScene @JvmOverloads constructor(
     }
 
     /** The language the lens is set to, spelled as the app's own chip spells it. */
-    private fun targetName(): String = Languages.short(Prefs.targetLanguage(context))
+    /** The language the app is really set to, in its own name — "Deutsch", not "German". */
+    private fun targetName(): String = Languages.nativeShort(Prefs.targetLanguage(context))
 
     /**
      * The three rows the picker loop shows: the language the lens is really set
@@ -966,7 +979,10 @@ class OnboardingScene @JvmOverloads constructor(
         line.color = withAlpha(cardEdge, alpha)
         canvas.drawRoundRect(left, top, left + w, top + h, m(19f), m(19f), line)
 
-        label(canvas, left + pad, top + m(24f), "TRANSLATE INTO", withAlpha(cardFaint, alpha), m(9f))
+        label(
+            canvas, left + pad, top + m(24f), UiText.line(context, "TRANSLATE INTO"),
+            withAlpha(cardFaint, alpha), m(9f),
+        )
 
         val pick = ease(seg(t, 0.24f, 0.32f))
         rows.forEachIndexed { index, row ->
@@ -1052,7 +1068,10 @@ class OnboardingScene @JvmOverloads constructor(
         // status line: dot, word, close
         fill.color = withAlpha(color(R.color.olive_600), alpha)
         canvas.drawCircle(left + pad + m(3f), top + m(21f), m(3f), fill)
-        label(canvas, left + pad + m(12f), top + m(24f), "TRANSLATED", withAlpha(cardMuted, alpha), m(9f))
+        label(
+            canvas, left + pad + m(12f), top + m(24f), UiText.line(context, "TRANSLATED"),
+            withAlpha(cardMuted, alpha), m(9f),
+        )
         closeGlyph?.let {
             it.setTint(withAlpha(cardFaint, alpha))
             it.setBounds(
@@ -1064,13 +1083,16 @@ class OnboardingScene @JvmOverloads constructor(
 
         // the language pair
         val chipTop = top + m(34f)
-        pairChip(canvas, left + pad, chipTop, "Japanese", alpha, accent = false)
+        pairChip(canvas, left + pad, chipTop, UiText.line(context, "Japanese"), alpha, accent = false)
         label(canvas, left + pad + m(66f), chipTop + m(15f), "→", withAlpha(cardFaint, alpha), m(11f))
-        pairChip(canvas, left + pad + m(84f), chipTop, "English", alpha, accent = true)
+        pairChip(
+            canvas, left + pad + m(84f), chipTop,
+            Languages.nativeShort(Prefs.targetLanguage(context)), alpha, accent = true,
+        )
 
         // the answer
         wrap(
-            canvas, "Tomorrow's meeting starts at ten.",
+            canvas, UiText.line(context, "Tomorrow's meeting starts at ten."),
             left + pad, top + m(72f), w - pad * 2, m(21f),
             withAlpha(cardInk, alpha), m(16f),
         )
@@ -1086,7 +1108,7 @@ class OnboardingScene @JvmOverloads constructor(
 
         // the foot: how it was read, and the copy button
         label(
-            canvas, left + pad, top + h - m(16f), "on-device · 0.3s",
+            canvas, left + pad, top + h - m(16f), UiText.line(context, "on-device · 0.3s"),
             withAlpha(cardFaint, alpha), m(9f),
         )
         val copyW = m(56f)
@@ -1096,7 +1118,7 @@ class OnboardingScene @JvmOverloads constructor(
             m(14f), m(14f), fill,
         )
         label(
-            canvas, left + w - pad - copyW / 2f, top + h - m(15f), "Copy",
+            canvas, left + w - pad - copyW / 2f, top + h - m(15f), UiText.line(context, "Copy"),
             withAlpha(cardMuted, alpha), m(10.5f), Paint.Align.CENTER,
         )
     }
@@ -1299,7 +1321,7 @@ class OnboardingScene @JvmOverloads constructor(
         // the clock, the date, and the two little buttons beside them
         label(canvas, panel.left + m(20f), panel.top + m(48f), "22:16", withAlpha(ink, alpha), m(26f))
         label(
-            canvas, panel.left + m(20f), panel.top + m(62f), "Thu, 19 Nov",
+            canvas, panel.left + m(20f), panel.top + m(62f), UiText.line(context, "Thu, 19 Nov"),
             withAlpha(muted, 0.9f * alpha), m(9f),
         )
         shadeCircle(canvas, panel.right - m(48f), panel.top + m(38f), alpha, settings = true)
@@ -1340,7 +1362,11 @@ class OnboardingScene @JvmOverloads constructor(
         if (alpha > 0.5f) {
             label(
                 canvas, rowLeft, tileTop + tileSize + m(40f),
-                if (on > 0.5f) "The lens is on — it floats over your apps." else "The lens is off.",
+                if (on > 0.5f) {
+                    UiText.line(context, "The lens is on — it floats over your apps.")
+                } else {
+                    UiText.line(context, "The lens is off.")
+                },
                 withAlpha(muted, alpha), m(10.5f),
             )
         }
@@ -1444,7 +1470,7 @@ class OnboardingScene @JvmOverloads constructor(
 
         label(canvas, panel.left + m(12f), header + m(5f), "‹", withAlpha(muted, 1f), m(18f))
         label(
-            canvas, panel.centerX(), header + m(5f), "Accessibility",
+            canvas, panel.centerX(), header + m(5f), UiText.line(context, "Accessibility"),
             withAlpha(ink, 1f), m(14f), Paint.Align.CENTER,
         )
         fill.color = withAlpha(divider, 1f)
@@ -1455,20 +1481,24 @@ class OnboardingScene @JvmOverloads constructor(
         // change is never a cut. No finger and no highlight — the control is
         // the whole subject of the page.
         val on = ease(seg(t, 0.30f, 0.42f)) * (1f - ease(seg(t, 0.90f, 0.98f)))
+        val off = UiText.line(context, "Off")
+        val allowed = UiText.line(context, "Allowed")
+        val notAllowed = UiText.line(context, "Not allowed")
+        val byDefault = UiText.line(context, "Default")
         val sections = listOf(
-            "INSTALLED APPS" to listOf(
-                Triple("TalkBack", "Off", false),
-                Triple("Lucid", if (on > 0.5f) "Allowed" else "Not allowed", true),
-                Triple("Select to Speak", "Off", false),
-                Triple("Voice Access", "Off", false),
+            UiText.line(context, "INSTALLED APPS") to listOf(
+                Triple("TalkBack", off, false),
+                Triple("Lucid", if (on > 0.5f) allowed else notAllowed, true),
+                Triple(UiText.line(context, "Select to Speak"), off, false),
+                Triple(UiText.line(context, "Voice Access"), off, false),
             ),
-            "GENERAL" to listOf(
-                Triple("Font size", "Default", false),
-                Triple("Colour correction", "Off", false),
+            UiText.line(context, "GENERAL") to listOf(
+                Triple(UiText.line(context, "Font size"), byDefault, false),
+                Triple(UiText.line(context, "Colour correction"), off, false),
             ),
-            "SERVICES" to listOf(
-                Triple("Accessibility shortcuts", "Off", false),
-                Triple("Text-to-speech output", "Default", false),
+            UiText.line(context, "SERVICES") to listOf(
+                Triple(UiText.line(context, "Accessibility shortcuts"), off, false),
+                Triple(UiText.line(context, "Text-to-speech output"), byDefault, false),
             ),
         )
 

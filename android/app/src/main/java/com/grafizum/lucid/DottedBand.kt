@@ -46,7 +46,16 @@ class DottedBand @JvmOverloads constructor(
     /** One dot every 9 dp, the spacing the design studies draw it at. */
     private val gap = 9f * density
     private val dotRadius = 0.75f * density
-    private val radius = 18f * density
+
+    /**
+     * The corner the band is drawn with. The sheet's own is 18 dp; a card that
+     * borrows the field takes the corner of the cards around it instead.
+     */
+    var cornerDp: Float = 18f
+        set(value) {
+            field = value
+            invalidate()
+        }
 
     init {
         orientation = VERTICAL
@@ -59,6 +68,7 @@ class DottedBand @JvmOverloads constructor(
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
 
+        val radius = cornerDp * density
         shape.reset()
         shape.addRoundRect(0f, 0f, w, h, radius, radius, Path.Direction.CW)
         canvas.drawPath(shape, fill)

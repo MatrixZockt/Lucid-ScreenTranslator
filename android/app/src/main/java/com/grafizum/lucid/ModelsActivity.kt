@@ -81,7 +81,11 @@ class ModelsActivity : AppCompatActivity() {
         // The count is the page saying how big the list is before a key is
         // pressed; the picker already words this the same way. Only the
         // languages with a pack of their own are on this page.
-        search.hint = getString(R.string.picker_search, Languages.targets.count { it.onDevice })
+        search.hint = UiText.line(
+            this,
+            "Search %d languages",
+            Languages.targets.count { it.onDevice },
+        )
 
         val back = findViewById<View>(R.id.modelsBack)
         Press.attach(back)
@@ -110,14 +114,20 @@ class ModelsActivity : AppCompatActivity() {
             .addOnSuccessListener { models ->
                 onPhone.clear()
                 models.mapNotNullTo(onPhone) { Languages.canonical(it.language) }
-                note.text = getString(R.string.models_note)
+                note.text = UiText.line(
+                    this,
+                    "A pack is fetched once by the on-device translator and kept on this phone. Lucid never sees what you read.",
+                )
                 note.setTextColor(color(R.color.screen_faint))
                 draw()
             }
             .addOnFailureListener {
                 // Reading the packs failing is not the same as having none, and
                 // the page must not say "none" when it cannot know.
-                note.text = getString(R.string.models_unavailable)
+                note.text = UiText.line(
+                    this,
+                    "The on-device translator is not answering just now. The packs cannot be read or added until it does.",
+                )
                 note.setTextColor(color(R.color.screen_accent))
             }
     }
@@ -147,7 +157,7 @@ class ModelsActivity : AppCompatActivity() {
         if (here.isEmpty()) {
             onRow.visibility = View.GONE
         } else {
-            onLabel.text = getString(R.string.models_on_phone, here.size)
+            onLabel.text = UiText.line(this, "ON THIS PHONE  ·  %d", here.size)
             onRow.visibility = View.VISIBLE
             here.forEach { onList.addView(row(it)) }
         }

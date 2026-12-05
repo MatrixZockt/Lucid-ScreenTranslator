@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The letter the finger is on, said again at the side of the list: a tile of
+     the sheet's own paper rather than the row tiles' tint, so a big letter reads
+     over the rows instead of through them, and the accent edge ties it to the
+     rail it came from. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/card_surface" />
+    <corners android:radius="16dp" />
+    <stroke
+        android:width="1dp"
+        android:color="@color/card_chip_accent_edge" />
+</shape>

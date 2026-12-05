@@ -148,12 +148,13 @@
          without moving every card that shares the beige. -->
     <color name="btn_ghost_fill">@color/screen_button</color>
     <color name="btn_ghost_edge">@color/screen_edge</color>
-    <!-- The half of the pair card under a thumb. It was a translucent beige at
-         74 %, which over paper came out at 1.15:1 — a press you could not see,
-         so the eye caught the hairline ring drawn inside the card's own edge
-         instead: a second box on the first. This is a solid step of the same
-         beige at 1.30:1, the surface itself pushed in, and it needs no ring. -->
-    <color name="screen_half_press">#FFE7DAC6</color>
+    <!-- The half of the pair card under a thumb. It has to be translucent: the
+         halves sit on the dotted band, and an opaque wash painted the field out
+         for as long as the finger was down — the card turned into a plain beige
+         rectangle on every tap. This is the deeper beige at 55 %, read through
+         to the dots, so the press is the surface darkening under the thumb and
+         the field stays a field throughout. -->
+    <color name="screen_half_press">#8CE7DAC6</color>
     <color name="screen_shade">#191814</color>
     <color name="screen_well">#F8F2E7</color>
     <color name="screen_well_shade">#1A191814</color>

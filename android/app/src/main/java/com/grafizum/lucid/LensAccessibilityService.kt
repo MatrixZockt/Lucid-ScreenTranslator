@@ -233,7 +233,11 @@ class LensAccessibilityService : AccessibilityService() {
         // Just granted, in answer to a page of ours: hand the person back to it
         // instead of leaving them to find their own way home. A short beat, so
         // Android's own confirmation is off the screen before ours arrives.
-        handler.postDelayed({ AccessReturn.come(this) }, 400L)
+        handler.postDelayed({
+            // The label that pointed at this switch has done its job.
+            SetupNudge.hide()
+            AccessReturn.come(this)
+        }, 400L)
     }
 
     override fun onDestroy() {

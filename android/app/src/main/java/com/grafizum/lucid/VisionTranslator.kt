@@ -196,7 +196,7 @@ class VisionTranslator(private val context: Context) {
             detected = from,
             error = when {
                 Prefs.onlineEngine(context) ->
-                    "The translation service didn't answer. Check the connection and try again in a moment, or switch ENGINE to On-device in Lucid."
+                    "The translation service didn't answer. Try again in a moment, or switch ENGINE to On-device in Lucid."
                 from == null ->
                     "The engine is on-device and there is no offline model for this pair yet. Tap the left chip and pick the language, or switch ENGINE to Online in Lucid."
                 else ->
@@ -690,6 +690,9 @@ class VisionTranslator(private val context: Context) {
         runCatching {
             val body = TranslateNet.ask(
                 TranslateNet.params(query, target, sl, reading),
+                text = query,
+                target = target,
+                source = sl,
             ) ?: return@runCatching null
 
             val root = JSONArray(body)
@@ -745,6 +748,9 @@ class VisionTranslator(private val context: Context) {
             // it cannot be the one that makes a phone look broken.
             val body = TranslateNet.ask(
                 TranslateNet.params(terms.joinToString("\n"), target, Words.sourceOf(lang), reading = false),
+                text = terms.joinToString("\n"),
+                target = target,
+                source = Words.sourceOf(lang),
             ) ?: return@runCatching emptyList()
             val meanings = Words.parse(body, terms.size) ?: return@runCatching emptyList()
             Words.pairs(terms, meanings)

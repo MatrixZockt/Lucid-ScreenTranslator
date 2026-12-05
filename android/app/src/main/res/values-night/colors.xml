@@ -62,11 +62,11 @@
     <color name="btn_ghost_fill">#37332C</color>
     <color name="btn_ghost_edge">#4DFCF8F1</color>
     <!-- Under a thumb the charcoal card takes a step of light, not of shade: a
-         dark surface cannot be pressed darker and still read as pressed. Solid
-         rather than a 32 % film, and 1.5:1 above the card — a step you can see
-         on a screen this dark — so the press is the half itself and not a ring
-         drawn inside it. -->
-    <color name="screen_half_press">#FF474339</color>
+         dark surface cannot be pressed darker and still read as pressed. A film
+         rather than a solid, because the halves sit on the dotted band and an
+         opaque wash painted the field out on every tap; the dots read through
+         the light while the finger is down. -->
+    <color name="screen_half_press">#99474339</color>
     <color name="screen_shade">#000000</color>
     <color name="screen_well">#1B1916</color>
     <color name="screen_well_shade">#4D000000</color>

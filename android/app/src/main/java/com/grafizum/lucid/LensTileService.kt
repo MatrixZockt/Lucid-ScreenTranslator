@@ -124,18 +124,18 @@ class LensTileService : TileService() {
         // show a permission screen to, so say which one is missing and let the
         // user open Lucid and allow it there.
         if (!android.provider.Settings.canDrawOverlays(this)) {
-            toast("Allow \u201CFloat over other apps\u201D in Lucid first.")
+            toast(UiText.line(this, "Allow “Float over other apps” in Lucid first."))
             openApp()
             return
         }
         if (!LensAccessibilityService.isEnabled(this)) {
-            toast("Allow Text access in Lucid first.")
+            toast(UiText.line(this, "Allow Text access in Lucid first."))
             openApp()
             return
         }
         val started = runCatching { LensService.start(this) }.isSuccess
         if (!started) {
-            toast("Couldn't start the lens — open Lucid once.")
+            toast(UiText.line(this, "Couldn't start the lens — open Lucid once."))
         }
         refreshTile()
     }
@@ -172,7 +172,7 @@ class LensTileService : TileService() {
             .getOrDefault(false)
         if (!stopped) {
             runCatching { LensService.stop(this) }
-                .onFailure { toast("Couldn't stop the lens — open Lucid.") }
+                .onFailure { toast(UiText.line(this, "Couldn't stop the lens — open Lucid.")) }
         }
         refreshTile()
         // The session goes down a moment after the request: read it again then,
@@ -186,12 +186,12 @@ class LensTileService : TileService() {
         // a session is warm somewhere: those two are not the same thing, and a
         // toggle reading "on" over nothing is the one wrong answer.
         val running = LensService.isLensVisible
-        tile.label = getString(R.string.tile_label)
+        tile.label = UiText.line(this, "Lucid lens")
         // The app's two glyphs rather than a plain magnifier: the shade's
         // button is the one place Lucid sits beside tools that all draw a lens.
         tile.icon = Icon.createWithResource(this, R.drawable.ic_tile_mark)
         if (Capabilities.tileSubtitles) {
-            tile.subtitle = getString(if (running) R.string.tile_on else R.string.tile_off)
+            tile.subtitle = UiText.line(this, if (running) "Lens on" else "Lens off")
         }
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()

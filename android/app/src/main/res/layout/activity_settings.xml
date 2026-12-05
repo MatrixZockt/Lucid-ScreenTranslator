@@ -180,24 +180,6 @@
                     android:src="@drawable/ic_download" />
             </LinearLayout>
 
-            <!-- The small line under the row: what the pack is doing, and the
-                 one case that needs the person — a language that cannot be
-                 fetched without a connection. Gone whenever the words are
-                 already on the phone, so the page stays a page of rows. -->
-            <TextView
-                android:id="@+id/settingsAppLangState"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:drawablePadding="6dp"
-                android:fontFamily="@font/lucid_sans"
-                android:lineSpacingMultiplier="1.25"
-                android:paddingStart="4dp"
-                android:paddingEnd="4dp"
-                android:textColor="@color/screen_faint"
-                android:textSize="10sp"
-                android:visibility="gone" />
-
             <!-- ── translate into ─────────────────────────────────────── -->
 
             <LinearLayout
@@ -242,8 +224,18 @@
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:background="@drawable/card_bg">
+                android:layout_marginTop="8dp">
+
+                <!-- The card's own paper, dotted: the same field the language
+                     sheet opens with, so the two ends of translation sit on the
+                     surface the language picker does rather than on a plain
+                     card. It is the first child, so the halves and the seam are
+                     drawn over it. -->
+                <com.grafizum.lucid.DottedBand
+                    android:id="@+id/settingsDots"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no" />
 
                 <LinearLayout
                     android:layout_width="match_parent"

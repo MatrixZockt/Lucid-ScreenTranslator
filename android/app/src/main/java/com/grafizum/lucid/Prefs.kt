@@ -47,6 +47,21 @@ object Prefs {
     fun setUiLanguage(context: Context, code: String) =
         sp(context).edit().putString("uiLang", code).apply()
 
+    /**
+     * The language that stepped aside for want of a connection, remembered so
+     * the first screen drawn can say why. Read once and taken, because it is
+     * news of one moment, not a state the app is in.
+     */
+    fun armLanguageFallback(context: Context, from: String) =
+        sp(context).edit().putString("langFallback", from).apply()
+
+    fun takeLanguageFallback(context: Context): String? {
+        val prefs = sp(context)
+        val from = prefs.getString("langFallback", null) ?: return null
+        prefs.edit().remove("langFallback").apply()
+        return from
+    }
+
     private fun defaultUiLanguage(): String {
         val phone = Languages.canonical(java.util.Locale.getDefault().language) ?: return "en"
         return if (Languages.targets.any { it.code == phone }) phone else "en"

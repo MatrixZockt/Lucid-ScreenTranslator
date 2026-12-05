@@ -97,7 +97,7 @@ class WelcomeMark @JvmOverloads constructor(
     init {
         isClickable = true
         isFocusable = true
-        contentDescription = "Lucid — tap to begin"
+        contentDescription = UiText.line(context, "Lucid — tap to begin")
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         setWillNotDraw(false)
     }

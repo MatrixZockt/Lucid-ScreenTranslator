@@ -39,10 +39,42 @@ class UiTextLineTest {
             .filter { it.isFile && it.extension == "kt" }
             .forEach { file ->
                 for (match in pattern.findAll(file.readText())) {
-                    val line = match.groupValues[1]
+                    val line = unescape(match.groupValues[1])
                     if (!UiText.carries(line)) missing.add("${file.name}: $line")
                 }
             }
         assertTrue("lines asked for that UiText.lines does not have: $missing", missing.isEmpty())
+    }
+
+    /**
+     * The source text of a literal, with its Kotlin escapes read the way the
+     * compiler reads them — a sentence written across two lines with `\n` is the
+     * one newline the pack carries, not a backslash and an n.
+     */
+    private fun unescape(literal: String): String {
+        val out = StringBuilder()
+        var index = 0
+        while (index < literal.length) {
+            val char = literal[index]
+            if (char != '\\' || index + 1 >= literal.length) {
+                out.append(char)
+                index++
+                continue
+            }
+            when (val escape = literal[index + 1]) {
+                'n' -> out.append('\n')
+                't' -> out.append('\t')
+                'r' -> out.append('\r')
+                '"' -> out.append('"')
+                '\\' -> out.append('\\')
+                'u' -> {
+                    out.append(literal.substring(index + 2, index + 6).toInt(16).toChar())
+                    index += 4
+                }
+                else -> out.append(escape)
+            }
+            index += 2
+        }
+        return out.toString()
     }
 }

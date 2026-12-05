@@ -285,6 +285,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // In front again, so the label over Settings has done its job.
+        SetupNudge.hide()
         // In front again: if a switch was flipped on the way back, carry on with
         // the next one; otherwise there is nothing left to watch.
         val finished = waitingFor
@@ -334,7 +336,7 @@ class MainActivity : AppCompatActivity() {
         if (opened.isSuccess) {
             startWaiting(Ask.OVERLAY)
         } else {
-            say("Couldn't open that screen — go to Settings › Apps › Special access › Display over other apps.")
+            say(UiText.line(this, "Couldn't open that screen — go to Settings › Apps › Special access › Display over other apps."))
         }
     }
 
@@ -363,8 +365,19 @@ class MainActivity : AppCompatActivity() {
         }
         if (opened.isSuccess) {
             startWaiting(Ask.TEXT)
+            // The label stays up over the list for as long as the search takes;
+            // a phone that will not host it says the same line in a toast.
+            if (!SetupNudge.show(this)) {
+                say(
+                    UiText.line(
+                        this,
+                        "Under %s — scroll down if it isn't there.",
+                        SetupNudge.sectionPhrase(this),
+                    ),
+                )
+            }
         } else {
-            say("Couldn't open Accessibility settings — find Lucid in Settings › Accessibility.")
+            say(UiText.line(this, "Couldn't open Accessibility settings — find Lucid in Settings › Accessibility."))
         }
     }
 
@@ -879,6 +892,11 @@ class MainActivity : AppCompatActivity() {
         // No text access switch before the disclosure has been agreed to.
         dialog.findViewById<View>(R.id.setupRow2).visibility =
             if (textAccess || !consented) View.GONE else View.VISIBLE
+
+        // The card's own words were written after the sheet was already in its
+        // language, so they are settled again here: every line above is asked
+        // for and put in its place, including the steps.
+        dialog.window?.decorView?.let { UiText.apply(this, it) }
     }
 
     private fun applyStopX(show: Boolean, animate: Boolean = true) {

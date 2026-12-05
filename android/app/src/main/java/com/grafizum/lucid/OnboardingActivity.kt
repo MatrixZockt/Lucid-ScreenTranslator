@@ -15,6 +15,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -66,6 +67,7 @@ class OnboardingActivity : AppCompatActivity() {
     private lateinit var scene: OnboardingScene
     private lateinit var language: TextView
     private lateinit var langState: TextView
+    private lateinit var langSpin: ProgressBar
     private lateinit var title: TextView
     private lateinit var body: TextView
     private lateinit var dots: LinearLayout
@@ -88,11 +90,15 @@ class OnboardingActivity : AppCompatActivity() {
         override fun onPackChanged(code: String, pack: AppLanguage.Pack, done: Int, total: Int) {
             if (code != Prefs.uiLanguage(this@OnboardingActivity)) return
             paintLanguage()
-            if (pack == AppLanguage.Pack.READY) {
-                show(index, animate = false)
-                reserveHeights()
-                UiText.apply(this@OnboardingActivity, findViewById(R.id.obRoot))
-            }
+            // Lines land a few at a time, so the page is redrawn whenever any
+            // of it arrives — not only when the whole language is on the phone.
+            show(index, animate = false)
+        }
+
+        /** The page's own lines are going in: the chip's wait says so. */
+        override fun onPageFill(code: String, fill: UiText.Fill, done: Int, total: Int) {
+            if (code != Prefs.uiLanguage(this@OnboardingActivity)) return
+            paintLanguage()
         }
     }
 
@@ -137,6 +143,7 @@ class OnboardingActivity : AppCompatActivity() {
         scene = findViewById(R.id.obScene)
         language = findViewById(R.id.obLang)
         langState = findViewById(R.id.obLangState)
+        langSpin = findViewById(R.id.obLangSpin)
         title = findViewById(R.id.obTitle)
         body = findViewById(R.id.obBody)
         dots = findViewById(R.id.obDots)
@@ -203,11 +210,13 @@ class OnboardingActivity : AppCompatActivity() {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
             )
+            // The same 26/20 the page is padded with in its layout; the bars
+            // are added to that, not put in its place.
             view.setPaddingRelative(
                 dp(26f).toInt() + bars.left,
-                dp(18f).toInt() + bars.top,
+                dp(20f).toInt() + bars.top,
                 dp(26f).toInt() + bars.right,
-                dp(18f).toInt() + bars.bottom,
+                dp(20f).toInt() + bars.bottom,
             )
             insets
         }
@@ -307,6 +316,9 @@ class OnboardingActivity : AppCompatActivity() {
         if (!animate) {
             title.text = pageTitle
             body.text = pageBody
+            // The page just put its words up; the ones the phone has not
+            // translated yet are asked for now, and swapped in when they land.
+            UiText.apply(this, findViewById(R.id.obRoot))
             return
         }
 
@@ -332,6 +344,10 @@ class OnboardingActivity : AppCompatActivity() {
                             .setInterpolator(DecelerateInterpolator(1.8f))
                             .start()
                     }
+                    // Every page is asked for as it arrives, not just the one
+                    // the tour opened on: a deck that translates page one and
+                    // then slides back into English is worse than neither.
+                    UiText.apply(this, findViewById(R.id.obRoot))
                 }
                 .start()
         }
@@ -369,7 +385,8 @@ class OnboardingActivity : AppCompatActivity() {
     private fun bindSurface(button: ImageView) {
         val night = ThemeChoice.isDark(this)
         button.setImageResource(if (night) R.drawable.ic_sun else R.drawable.ic_moon)
-        button.contentDescription = if (night) "Switch to light" else "Switch to dark"
+        button.contentDescription =
+            UiText.line(this, if (night) "Switch to light" else "Switch to dark")
     }
 
     /**
@@ -380,11 +397,35 @@ class OnboardingActivity : AppCompatActivity() {
         language.text = Languages.nativeShort(Prefs.uiLanguage(this))
     }
 
-    /** The line under the chip, or nothing while the words are already here. */
+    /**
+     * What the corner says: a language on its way, or the reason it is not.
+     *
+     * The wait is drawn twice — the spinner and the words — because a page
+     * filling itself in is two or three seconds of English, and a line in the
+     * corner alone is easy to read as nothing happening at all. Keeping the
+     * whole language for offline use is not offered here: that arrow belongs
+     * to the row of the language in force, in the picker this chip opens.
+     */
     private fun paintLanguage() {
-        val notice = AppLanguage.notice(this, Prefs.uiLanguage(this))
+        val code = Prefs.uiLanguage(this)
+        val notice = AppLanguage.notice(this, code)
+        // The spinner belongs to this page's own lines. The rest of the app is
+        // fetched behind the pick, and a spinner for that would sit on a page
+        // that is already translated.
+        val working = UiText.pageFill(code) == UiText.Fill.WORKING
+
+        langSpin.visibility = if (working) View.VISIBLE else View.GONE
         langState.visibility = if (notice == null) View.GONE else View.VISIBLE
         langState.text = notice ?: ""
+        langState.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (working) R.color.screen_muted else R.color.screen_faint,
+            ),
+        )
+        langState.isClickable = false
+        langState.isFocusable = false
+        langState.setOnClickListener(null)
     }
 
     /**
@@ -398,15 +439,18 @@ class OnboardingActivity : AppCompatActivity() {
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
         dialog.setContentView(
             LanguagePicker.build(this, Prefs.uiLanguage(this), title = "APP LANGUAGE") { lang ->
-                Prefs.setTargetLanguage(this, lang.code)
-                // The words are fetched with the pick: a German chip over an
-                // English tour is the bug this closes. With no connection the
-                // corner says so instead of pretending the page changed.
-                AppLanguage.ensure(this, lang.code)
-                AppLanguage.choose(this, lang.code)
-                bindLanguage()
-                paintLanguage()
                 dialog.dismiss()
+                // The pick is answered before it is applied. A language that
+                // cannot be made — no connection, or an engine that will not
+                // answer — says so on its own card and leaves the tour as it
+                // was, rather than switching the chip to a language no page is
+                // in. One that can is put in force, and the tour fills itself
+                // in as it is redrawn; the corner shows that wait.
+                LanguageSwitch.start(this, lang.code) {
+                    Prefs.setTargetLanguage(this, lang.code)
+                    bindLanguage()
+                    paintLanguage()
+                }
             },
         )
         dialog.window?.setLayout(
@@ -436,8 +480,11 @@ class OnboardingActivity : AppCompatActivity() {
                 )
             }
             if (opened.isFailure) {
-                Toast.makeText(this, "Allow Lucid to float over other apps first.", Toast.LENGTH_LONG)
-                    .show()
+                Toast.makeText(
+                    this,
+                    UiText.line(this, "Allow Lucid to float over other apps first."),
+                    Toast.LENGTH_LONG,
+                ).show()
             }
             return
         }
@@ -447,10 +494,10 @@ class OnboardingActivity : AppCompatActivity() {
         AccessReturn.arm(this, javaClass)
         val opened = runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
         opened.onFailure { finishOnboarding() }
-        // Nothing of ours may stand over that list — an app overlay is drawn at
-        // reduced alpha there — so the section the row sits under is said once,
-        // as the list arrives, in the phone's own words.
-        if (opened.isSuccess) {
+        // The section the row sits under is said over the list itself, in the
+        // phone's own words, for as long as the search takes; a phone that will
+        // not host the label gets the same line in a toast.
+        if (opened.isSuccess && !SetupNudge.show(this)) {
             Toast.makeText(
                 this,
                 UiText.line(
@@ -470,9 +517,13 @@ class OnboardingActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // In front again, so the label over Settings has done its job.
+        SetupNudge.hide()
         // A pack may have landed while this page was away — or a connection may
-        // have, which is what the corner promised. Both are answered here.
+        // have, which is what the corner promised. Both are answered here: the
+        // lines this page shows are asked for again as it is redrawn.
         paintLanguage()
+        UiText.apply(this, findViewById(R.id.obRoot))
         AppLanguage.retryIfOnline(this, Prefs.uiLanguage(this))
         // Back from float-over: the list is the next step, and the card can now
         // sit over it.

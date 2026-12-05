@@ -1,18 +1,30 @@
 package com.grafizum.lucid
 
 import android.content.Context
+import android.util.Log
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import com.google.mlkit.common.model.DownloadConditions
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.TranslatorOptions
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -29,6 +41,13 @@ import java.util.concurrent.atomic.AtomicReference
  * trade the offline packs make, and the reason the row has a download arrow
  * instead of a switch.
  *
+ * One language is written out by hand and comes in the APK, in `ui-seed`
+ * rather than `ui`: German. It is not applied from there — every language,
+ * German included, is made on the phone — but when its list is fetched the
+ * fetch reads those written lines instead of asking the engine for them. The
+ * app opens in English, says it is translating, and is German a moment later,
+ * offline included, and with the voice that was checked rather than rendered.
+ *
  * Nothing here invents a translation: a word list with no pack falls back to the
  * English it was written in, so the app reads correctly before a download and
  * after a failed one. The endpoint is the one the lens already uses — Google's
@@ -44,7 +63,7 @@ object UiText {
      * a pack translated from the old ones would be missing whatever is new. The
      * arrow comes back and the language is fetched again.
      */
-    internal const val VERSION = 5
+    internal const val VERSION = 8
 
     private val english = linkedMapOf(
         "tour.1.title" to "Swipe to start the lens",
@@ -71,7 +90,7 @@ object UiText {
         // the pack keeps it whole, so a value is dropped in after translation
         // rather than translated with the sentence.
         "appLang.onPhone" to "%s is on this phone — the app reads in it.",
-        "appLang.notOnPhone" to "Not on this phone — tap the arrow to fetch %s.",
+        "appLang.notOnPhone" to "Not all on this phone — pages translate as they open. Tap the arrow to keep all of %s here.",
         "appLang.fetching" to "Fetching %s…",
         "appLang.progress" to "Fetching %s… %d/%d",
         "appLang.done" to "%d lines in %s, and the app reads in it now.",
@@ -111,6 +130,7 @@ object UiText {
         "Add a language once and the lens reads it with nothing leaving the phone.",
         "ON THIS PHONE",
         "MORE LANGUAGES",
+        "Downloaded",
         "No language matches that.",
         "Settings",
         "APP LANGUAGE",
@@ -121,9 +141,24 @@ object UiText {
         "TRANSLATION",
 
         // What the corner says when a language's words are not on the phone.
+        // The arrow is named only on the Settings row, which has one.
         "No internet — connect to translate %s",
-        "Couldn't reach Google — try again",
-        "Not on this phone yet — tap to fetch %s",
+        // The connection is up and the service still did not answer — a
+        // refusal, a throttle, an outage. Saying "connect to Wi-Fi" here sent
+        // people to a switch that was already on.
+        "Translation service isn't answering — try again shortly",
+        "Couldn't translate — the service didn't answer. Try again shortly.",
+        "Translates as pages open",
+
+        // The wait while a page's own words are translated, and the offer to
+        // keep the whole list for a phone going somewhere without a connection.
+        "Translating into %s…",
+        "Preparing %s on this phone…",
+        "Download %s for offline",
+        "Downloading %s for offline use…",
+        "Downloading %s for offline use… %d/%d",
+        // Said once, on the way in, after a language stepped aside.
+        "No internet — %s isn't downloaded, so Lucid went back to %s.",
 
         "Translate into",
         "Translate from",
@@ -301,6 +336,122 @@ object UiText {
         "Voice is still starting — try again in a moment.",
         "No %s voice on this phone. Add one in Settings › Text-to-speech.",
         "The voice could not read this one.",
+
+        // The home page's setup card, the guide that sends someone to Android's
+        // own switch, and the words the lens card says while it works. These
+        // were written straight into views without passing the list, so they
+        // were never asked for and every page kept them in English.
+        "Text access, explained",
+        "One switch left",
+        "Agree to what the lens reads, then allow Android's switch. Nothing is recorded and no frame is saved.",
+        "Android keeps it off until you allow it — nothing is recorded, no frame is saved.",
+        "1  Read and agree to what Text access does\n2  Allow the switches\n3  Swipe “Start the lens” to the right",
+        "1  Allow both switches\n2  Swipe “Start the lens” to the right\n3  Drag the lens onto any text — that’s it",
+        "1  Allow the switch\n2  Swipe “Start the lens” to the right\n3  Drag the lens onto any text — that’s it",
+        "The lens still needs permission to be used",
+        "Turn the lens off",
+        "Switch the theme",
+        "The app's own words — English is built in",
+        "Download this language",
+        "Swap the two languages",
+        "Tap either half · the ring swaps them",
+        "↑ the switch is here",
+        "Close",
+        "Pin the card",
+        "Unpin the card",
+        "Previous sentence",
+        "Next sentence",
+        "Speak the translation",
+        "Stop reading aloud",
+        "Close the reading sheet",
+        "FROM",
+        "INTO",
+        "TRANSLATING",
+        "Translating…",
+        "COULDN'T SWITCH",
+        "Reading…",
+        "NOTHING FOUND",
+        "No readable text in the frame.\nDrag the lens over a message or caption and tap it again.",
+        "TROUBLE",
+        "READ AS",
+        "Trying online",
+        "ALREADY %s",
+        "Translator unavailable.",
+        "Something went wrong while reading.",
+        "Nothing under the lens — move it onto the words.",
+        "Nothing here to read.",
+        "Nothing here to read. Turn on screen capture in Lucid to read photos and video.",
+        "Couldn't grab a frame. Try again.",
+        "Couldn't switch language just now.",
+        "this app",
+        "Lucid — tap to begin",
+        "Allow “Float over other apps” in Lucid first.",
+        "Allow Text access in Lucid first.",
+        "Couldn't start the lens — open Lucid once.",
+        "Couldn't stop the lens — open Lucid.",
+        "Open the shade, tap the pencil, and drag Lucid into your quick buttons.",
+        "This phone has no quick buttons to add to.",
+        "Lucid is in your quick buttons — tap it from the shade.",
+        "Lucid is already in your quick buttons.",
+        "Not added — the shade's pencil can still drag it in.",
+        "Couldn't open Settings — find Lucid under Display over other apps.",
+        "Couldn't ask for the screen — try again from Lucid's home page.",
+        "Couldn't open that screen — go to Settings › Apps › Special access › Display over other apps.",
+        "Translate from: auto recognize. Every read works its language out. Tap to pin one.",
+        "Translate from %s. Tap to change it.",
+        "Translate into %s. Tap to change it.",
+        "%s appearance",
+        "Open the lens over %s",
+        "Clear %s for %s — its reads go back to %s",
+        "%s forgotten — %s reads into %s",
+        "The lens is on — it floats over your apps.",
+        "The lens is off.",
+        "Lens paused — hold to wake it",
+        "Search %d languages",
+        "Jump to a letter",
+        "A pack is fetched once by the on-device translator and kept on this phone. Lucid never sees what you read.",
+        "The on-device translator is not answering just now. The packs cannot be read or added until it does.",
+        "ON THIS PHONE  ·  %d",
+        "Find Lucid text access",
+        "Drop the lens here to turn it off",
+        "Lens is on",
+        "Tap the lens over any text to translate it.",
+        "Turn off",
+        "What this means",
+        "Lucid text access",
+        "Lets the lens read the text under it",
+        "The app's own words — English is built in.",
+        "%s is on this phone",
+        "Download %s",
+        "%s → %s",
+        "%s  ▾",
+        "Auto recognize (%s)  ▾",
+        "Auto recognize  ▾",
+        "Switch to light",
+        "Switch to dark",
+        "Allow Lucid to float over other apps first.",
+        "Lens session",
+        "Lucid lens",
+
+        // Drawn on the tour's own mock screens, which no view walk can reach.
+        "Japanese",
+        "English",
+        "Tomorrow's meeting starts at ten.",
+        "on-device · 0.3s",
+        "Thu, 19 Nov",
+        "INSTALLED APPS",
+        "GENERAL",
+        "SERVICES",
+        "Not allowed",
+        "Select to Speak",
+        "Voice Access",
+        "Font size",
+        "Default",
+        "Colour correction",
+        "Accessibility shortcuts",
+        "Text-to-speech output",
+        "Call",
+        "Message",
     )
 
     /**
@@ -309,8 +460,112 @@ object UiText {
      */
     private val source: Map<String, String> = english + lines.associateWith { it }
 
+    /**
+     * Every English sentence the app can put on a screen.
+     *
+     * A page is walked for the words it is showing, and those words are the
+     * sentences themselves — including the tour's, which are written under keys
+     * ("tour.4.body") and never appear as a key of their own. Without this set
+     * the whole tour was invisible to the walk: every other page filled itself
+     * in and the deck stayed English.
+     */
+    private val translatable: Set<String> = english.values.toHashSet() + lines
+
+    /** A sentence and the name the app gives it ("tour.4.body"), both ways. */
+    private val keyOf: Map<String, String> =
+        english.entries.associate { (key, written) -> written to key }
+
     /** Packs already read from disk, so a page of words does not read the file twice. */
     private val cache = HashMap<String, Map<String, String>>()
+
+    /** The hand-written lines in the APK, by language, read once. */
+    private val seeds = ConcurrentHashMap<String, Map<String, String>>()
+
+    /** Languages this build carries no written lines for; asked once, not again. */
+    private val seedless = CopyOnWriteArraySet<String>()
+
+    /* ── a page's own words, asked for as it opens ─────────────────────── */
+
+    /** The work pages hand over: lines with no words yet, per language. */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val missing = HashMap<String, LinkedHashSet<String>>()
+
+    /** The languages with a page's words in flight. One sweep at a time. */
+    private val filling = HashSet<String>()
+
+    /** Languages whose page asked for its words and got none back, this run. */
+    private val failedPages = HashSet<String>()
+
+    /** Languages whose page has its own words now — nothing left to ask for. */
+    private val donePages = HashSet<String>()
+
+    /**
+     * How a page's own lines stand: nothing asked for, being translated now,
+     * in the page, or not coming.
+     *
+     * This is what a screen draws as the wait. Without it a pick looked like
+     * nothing at all — the page stayed English for a second or two with no sign
+     * that anything was happening, and a page that could not be fetched looked
+     * exactly like one that was still on its way.
+     */
+    enum class Fill { NONE, WORKING, DONE, FAILED }
+
+    /** A screen that wants to hear a page's own lines arrive. Called on Main. */
+    fun interface Watcher {
+        fun onPageFill(code: String, fill: Fill, done: Int, total: Int)
+    }
+
+    /** Where each language's newest page stands, and the count it is on. */
+    private val fills = HashMap<String, Fill>()
+    private val counts = HashMap<String, IntArray>()
+
+    private val watchers = CopyOnWriteArraySet<Watcher>()
+
+    fun watch(watcher: Watcher) {
+        watchers += watcher
+    }
+
+    fun unwatch(watcher: Watcher) {
+        watchers -= watcher
+    }
+
+    /** Where [code]'s page is: nothing asked, working, in its words, or failed. */
+    fun pageFill(code: String): Fill = synchronized(missing) { fills[code] ?: Fill.NONE }
+
+    /** Lines answered and lines asked for, for the screen drawing the wait. */
+    fun pageCount(code: String): Pair<Int, Int> = synchronized(missing) {
+        val count = counts[code] ?: return@synchronized 0 to 0
+        count[0] to count[1]
+    }
+
+    private fun tellFill(code: String, fill: Fill, done: Int, total: Int) {
+        synchronized(missing) {
+            fills[code] = fill
+            counts[code] = intArrayOf(done, total)
+        }
+        for (watcher in watchers) watcher.onPageFill(code, fill, done, total)
+    }
+
+    /**
+     * Whether [code]'s page is already written in it.
+     *
+     * A page that has just filled itself in has nothing to explain, so the
+     * corner goes quiet instead of announcing a translation that already
+     * happened.
+     */
+    fun pageTranslated(code: String): Boolean = synchronized(missing) { code in donePages }
+
+    /**
+     * Whether [code]'s page was asked for and nothing came back.
+     *
+     * The difference between "translating as you read" and "could not fetch a
+     * single line" is the difference between a promise and an excuse, and the
+     * page says which one it is from this.
+     */
+    fun failedForPage(code: String): Boolean = synchronized(missing) { code in failedPages }
+
+    /** The newest page drawn in each language, so an answer can land in it. */
+    private val newest = HashMap<String, WeakReference<View>>()
 
     /** How many lines are in the list a language has to translate. */
     val size: Int get() = source.size
@@ -320,8 +575,16 @@ object UiText {
      * pack that is missing, half written or out of date reads as the words it
      * was written in, never as a blank or a key.
      */
-    fun t(context: Context, key: String): String =
-        pack(context, Prefs.uiLanguage(context))[key] ?: english[key] ?: key
+    fun t(context: Context, key: String): String {
+        val pack = pack(context, Prefs.uiLanguage(context))
+        val written = english[key] ?: key
+        // Two keys answer the same line. A whole-list fetch is keyed by the
+        // key, while a page asks for the sentence it is showing and gets it
+        // back under that sentence — so a line the app names ("tour.1.title")
+        // must be looked for both ways, or the tour stays English while every
+        // other page translates.
+        return pack[key] ?: pack[written] ?: written
+    }
 
     /** [t], with the values the line was written to hold. */
     fun t(context: Context, key: String, vararg values: Any): String =
@@ -360,35 +623,296 @@ object UiText {
      * Called after a page is filled, and again after anything that rewrites it.
      */
     fun apply(context: Context, root: View) {
-        val pack = pack(context, Prefs.uiLanguage(context))
-        if (pack.isEmpty()) return
+        val code = Prefs.uiLanguage(context)
+        if (code == "en" || code.isBlank()) return
+        val pack = pack(context, code)
         translate(root, pack)
+        // Whatever this page says that the phone has no words for yet is asked
+        // for now, and swapped in when it arrives: a language is never waited
+        // for, it is simply finished in the page that is open.
+        newest[code] = WeakReference(root)
+        fill(context, code, root, pack)
     }
+
+    /**
+     * Asks for the lines [root] is showing that [code] has no words for, and
+     * puts them into the page as they come back.
+     *
+     * This is what replaced the wait. Picking a language used to start a sweep
+     * of every line the app can say — a few hundred requests — and until the
+     * last one landed the pages stayed English, so the language looked broken
+     * until the download was done. A page shows a few dozen lines, though, and
+     * those are the ones a person is looking at: they are asked for when the
+     * page is drawn, kept on the phone like any other pack, and the rest of the
+     * app fills itself in the same way as it is visited. The arrow in Settings
+     * is still the way to keep all of it here at once, for a phone going
+     * somewhere without a connection.
+     */
+    private fun fill(context: Context, code: String, root: View, pack: Map<String, String>) {
+        val wanted = LinkedHashSet<String>()
+        gather(root, pack, wanted)
+        // A language whose words are written out by hand and shipped in the
+        // APK is put on the phone in one go by the fetch that runs as the app
+        // starts — every line of it, this page's included. Asking here would be
+        // the same lines twice, and a machine answer that landed after the
+        // whole list could replace its checked words with its own. The corner
+        // still says the language is being translated: that fetch is running,
+        // and the page reads in it the moment the list is on the phone.
+        if (seeded(context, code)) {
+            AppLanguage.ensure(context, code)
+            return
+        }
+        var working = false
+        var done = 0
+        var total = 0
+        synchronized(missing) {
+            if (wanted.isEmpty()) {
+                // Nothing left to ask for: this page is already in its
+                // language, and the corner has nothing to explain.
+                donePages += code
+                fills[code] = Fill.DONE
+                counts[code] = intArrayOf(0, 0)
+            } else {
+                missing.getOrPut(code) { LinkedHashSet() }.addAll(wanted)
+                // A page that is showing something new is no longer finished.
+                donePages -= code
+                // A page's first words start a fresh count; lines added while
+                // a sweep is already running join the count it has.
+                if (fills[code] != Fill.WORKING) counts[code] = intArrayOf(0, 0)
+                val count = counts[code]!!
+                count[1] += wanted.size
+                fills[code] = Fill.WORKING
+                working = true
+                done = count[0]
+                total = count[1]
+            }
+        }
+        tellFill(code, if (working) Fill.WORKING else Fill.DONE, done, total)
+        if (!working) return
+        Log.d("LucidUi", "fill $code: ${wanted.size} new lines")
+        if (!filling.add(code)) return
+        val app = context.applicationContext
+        scope.launch {
+            try {
+                pump(app, code)
+            } finally {
+                filling.remove(code)
+            }
+        }
+    }
+
+    /** The English lines a page is showing that [pack] cannot answer. */
+    private fun gather(view: View, pack: Map<String, String>, into: MutableSet<String>) {
+        if (view is TextView) {
+            for (line in listOfNotNull(view.text?.toString(), view.hint?.toString())) {
+                if (line.isNotBlank() && line in translatable && words(line, pack) == null) into += line
+            }
+        }
+        if (view is ViewGroup) {
+            for (index in 0 until view.childCount) gather(view.getChildAt(index), pack, into)
+        }
+    }
+
+    /** Sends what the pages have asked for, one page's worth at a time. */
+    private suspend fun pump(app: Context, code: String) {
+        while (true) {
+            val batch = synchronized(missing) {
+                val set = missing[code]
+                if (set.isNullOrEmpty()) {
+                    missing.remove(code)
+                    null
+                } else {
+                    set.toList().also { set.clear() }
+                }
+            } ?: return
+            // A phone with nowhere to ask leaves the page in English until it
+            // has one: English is the floor, never a blank. The wait stops
+            // rather than spinning on a request that cannot be made.
+            if (!AppLanguage.online(app)) {
+                Log.d("LucidUi", "pump $code: no network")
+                val (done, total) = pageCount(code)
+                tellFill(code, Fill.FAILED, done, total)
+                return
+            }
+            Log.d("LucidUi", "pump $code: asking ${batch.size}")
+            val answered = answers(app, batch, code)
+            Log.d("LucidUi", "pump $code: ${batch.size} asked, ${answered.size} answered")
+            if (answered.isEmpty()) {
+                // Both engines gave nothing. A page left in English may say so
+                // rather than repeating that it is translating, so it is noted
+                // here and read back by [failedForPage].
+                synchronized(missing) { failedPages += code }
+                val (done, total) = pageCount(code)
+                tellFill(code, Fill.FAILED, done, total)
+                return
+            }
+            var done = 0
+            var total = 0
+            val left = synchronized(missing) {
+                failedPages -= code
+                val count = counts[code] ?: intArrayOf(0, 0).also { counts[code] = it }
+                count[0] += answered.size
+                done = count[0]
+                total = count[1]
+                // With nothing left in the queue this page is in its language.
+                val empty = missing[code].isNullOrEmpty()
+                if (empty) donePages += code
+                empty
+            }
+            merge(app, code, answered)
+            // A page in its own words stops explaining itself; one still
+            // waiting keeps the wait up for the lines that have not landed.
+            tellFill(code, if (left) Fill.DONE else Fill.WORKING, done, total)
+            val fresh = withContext(Dispatchers.IO) { pack(app, code) }
+            val view = newest[code]?.get()
+            if (view != null) {
+                withContext(Dispatchers.Main) {
+                    if (view.isAttachedToWindow) translate(view, fresh)
+                }
+            }
+        }
+    }
+
+    /** [lines] translated a few at a time, keyed by the English they answer. */
+    private suspend fun answers(
+        context: Context,
+        lines: List<String>,
+        code: String,
+    ): Map<String, String> =
+        withContext(Dispatchers.IO) {
+            // The whole page in one request first. A page is two dozen lines and
+            // the engine keeps newlines, so one POST answers all of them — where
+            // asking line by line meant a dozen waits in a row, which is what a
+            // page that "takes too long" was. The count is the check: an answer
+            // that did not come back lined up is not used, and the page falls
+            // back to the line-by-line path below.
+            block(lines, code)?.let { return@withContext it }
+            coroutineScope {
+                val out = ConcurrentHashMap<String, String>()
+                val next = AtomicInteger(0)
+                repeat(FILLERS) {
+                    launch {
+                        while (true) {
+                            val index = next.getAndIncrement()
+                            if (index >= lines.size) break
+                            val line = lines[index]
+                            ask(context, line, code)?.let { out[line] = it }
+                            delay(FILL_GAP_MS)
+                        }
+                    }
+                }
+                out
+            }
+        }
+
+    /**
+     * [lines] asked for in one request, keyed by the English they answer; null
+     * when the answer does not come back line for line, because a block that
+     * cannot be trusted is worse than one asked for a line at a time.
+     */
+    private suspend fun block(lines: List<String>, code: String): Map<String, String>? =
+        withContext(Dispatchers.IO) {
+            if (lines.size < 2) return@withContext null
+            // A line that carries its own newline cannot be counted back out of
+            // a block; it is left to the per-line path.
+            if (lines.any { it.contains('\n') }) return@withContext null
+            val answer = runCatching { askRemote(lines.joinToString("\n"), code) }
+                .getOrNull()?.takeIf { it.isNotBlank() } ?: return@withContext null
+            val pieces = answer.split('\n').map { it.trim() }
+            if (pieces.size != lines.size) return@withContext null
+            val out = LinkedHashMap<String, String>()
+            for (index in lines.indices) {
+                if (!TranslateNet.fitsTarget(code, pieces[index])) return@withContext null
+                out[lines[index]] = pieces[index]
+            }
+            out
+        }
+
+    /** Keeps [added] beside what the phone already had, as one pack. */
+    private suspend fun merge(context: Context, code: String, added: Map<String, String>) =
+        withContext(Dispatchers.IO) {
+            val merged = HashMap(pack(context, code))
+            // Only what the phone has no words for yet. A whole list that
+            // finished while this page's answers were in flight is newer than
+            // them, and replacing its lines with these would undo it.
+            for ((line, words) in added) merged.putIfAbsent(line, words)
+            runCatching { write(context, code, merged) }
+            cache.remove(code)
+        }
+
+    /**
+     * Requests in flight for one page, at once, and the breath between two.
+     *
+     * Two, not the four this started with: a page is a couple of dozen lines,
+     * and a burst is what gets a shared address refused — after which nothing
+     * is translated at all. Slow enough to be welcome, fast enough that a page
+     * is in its own language while it is still being looked at.
+     */
+    private const val FILLERS = 2
+    private const val FILL_GAP_MS = 120L
+
+    /**
+     * [line] in the language of [pack], or null when it has no words for it.
+     *
+     * A sentence is answered by its own entry, and, failing that, by the name
+     * the app gives that sentence: the tour's lines are stored under
+     * "tour.4.body", and a page that carries the sentence itself still has to
+     * find them.
+     */
+    private fun words(line: String, pack: Map<String, String>): String? =
+        pack[line] ?: pack[keyOf[line]]
 
     private fun translate(view: View, pack: Map<String, String>) {
         if (view is TextView) {
-            view.text?.toString()?.let { pack[it]?.let { words -> view.text = words } }
-            view.hint?.toString()?.let { pack[it]?.let { words -> view.hint = words } }
+            view.text?.toString()?.let { words(it, pack)?.let { said -> view.text = said } }
+            view.hint?.toString()?.let { words(it, pack)?.let { said -> view.hint = said } }
         }
         if (view is ViewGroup) {
             for (index in 0 until view.childCount) translate(view.getChildAt(index), pack)
         }
     }
 
-    /** Whether this language is already on the phone. English is built in. */
-    fun has(context: Context, code: String): Boolean =
-        code == "en" || pack(context, code).isNotEmpty()
+    /**
+     * Whether every word of the app is already on the phone in [code]. English
+     * is built in. A page that filled itself in counts as a start, not a
+     * finish: the arrow stays until the whole list is here for offline use.
+     */
+    fun has(context: Context, code: String): Boolean {
+        if (code == "en") return true
+        val pack = pack(context, code)
+        // Every sentence the app can put on a screen — not every key. A page is
+        // answered by the words on it, and a line the app names by key
+        // ("tour.1.title") is read through the sentence that key stands for,
+        // so a pack that carries the sentences is complete even though it
+        // never repeats them under the tour's names. Counting keys said a
+        // hand-written pack was half-finished for ever.
+        //
+        // A pack is keyed by those names, though, so a sentence is answered by
+        // its own entry or by the key that stands for it — otherwise a pack the
+        // download had just written read as empty here, the app stayed on
+        // "translates as pages open", and the page in front never took its new
+        // words, because nothing ever said the language was ready.
+        return translatable.all { pack[it] != null || pack[keyOf[it]] != null }
+    }
+
+    /**
+     * How many of the app's lines [code] already has on the phone — all of them
+     * for English, which is the words themselves.
+     */
+    fun count(context: Context, code: String): Int =
+        if (code == "en" || code.isBlank()) source.size else pack(context, code).size
 
     /**
      * Settles every line into [code] and keeps the answer, or says why not.
      *
-     * A line per request, on purpose: the engine merges sentences sent together
-     * and the list would come back with its lines joined. Three of those requests
-     * are in flight at once, which is the difference between a page set arriving
-     * in twenty seconds and in three minutes; a beat between each keeps the
-     * public endpoint from reading the download as a burst. A language that
-     * cannot be answered stops the whole thing — half a pack is worse than none,
-     * because the app would read in two languages at once.
+     * A handful of lines per request: the engine keeps newlines, so a block of
+     * the list comes back as the same lines, and the count is checked before any
+     * of them are used. Three requests are in flight at once, with a beat
+     * between them, so the public endpoint does not read the download as a
+     * burst; a block that does not come back lined up is asked for a line at a
+     * time instead. A language that cannot be answered stops the whole thing —
+     * half a pack is worse than none, because the app would read in two
+     * languages at once.
      */
     suspend fun download(
         context: Context,
@@ -397,26 +921,73 @@ object UiText {
     ): Result<Int> = withContext(Dispatchers.IO) {
         if (code == "en") return@withContext Result.success(0)
         val entries = source.entries.toList()
+        // Lines written out by hand and shipped in the APK are taken as they
+        // are; only what is not written there is asked of the engine. So the
+        // wait, the progress and the file written at the end are the same as
+        // any other language's — German is made at launch like the rest — and
+        // a seeded language needs no connection at all.
         val out = ConcurrentHashMap<String, String>()
+        seed(context, code)?.let { written ->
+            // A line the app names by key ("tour.1.title") is answered by the
+            // sentence that key stands for, so the written pack is read both
+            // ways here. Without the second look the tour's lines were the only
+            // ones left to ask for — twenty-five of them, which is minutes of
+            // "translating" for words that were already written down.
+            for ((key, line) in source) {
+                (written[key] ?: written[line])?.let { out[key] = it }
+            }
+        }
+        // What the page fills already brought onto the phone is not asked for a
+        // second time: a language picked on one page and finished in the
+        // background is most of the way to a whole pack already.
+        runCatching { pack(context, code) }.getOrNull()?.forEach { (key, line) ->
+            out.putIfAbsent(key, line)
+        }
         val next = AtomicInteger(0)
-        val done = AtomicInteger(0)
+        val done = AtomicInteger(out.size)
+        withContext(Dispatchers.Main) { onProgress(done.get(), entries.size) }
         val lost = AtomicReference<Throwable?>(null)
         coroutineScope {
             repeat(WORKERS) {
                 launch {
                     while (true) {
                         if (lost.get() != null) break
-                        val index = next.getAndIncrement()
-                        if (index >= entries.size) break
-                        val (key, line) = entries[index]
-                        val translated = ask(line, code)
-                        if (translated == null) {
-                            lost.compareAndSet(null, IllegalStateException("no answer for $key"))
-                            break
+                        // A handful of lines per request, not one: the engine
+                        // keeps newlines, so the whole list is a fraction of
+                        // the requests — which is the difference between a
+                        // pack that lands in seconds and one that took minutes
+                        // of "fetching" for words the app was already showing.
+                        val chunk = ArrayList<Map.Entry<String, String>>()
+                        while (chunk.size < PACK_BATCH) {
+                            val index = next.getAndIncrement()
+                            if (index >= entries.size) break
+                            val entry = entries[index]
+                            // Already written out by hand and shipped: nothing to ask.
+                            if (out.containsKey(entry.key)) continue
+                            chunk += entry
                         }
-                        out[key] = translated
-                        withContext(Dispatchers.Main) { onProgress(done.incrementAndGet(), entries.size) }
-                        delay(GAP_MS)
+                        if (chunk.isEmpty()) break
+                        val together = block(chunk.map { it.value }, code)
+                        if (together != null) {
+                            for (entry in chunk) {
+                                out[entry.key] = together[entry.value] ?: continue
+                            }
+                            withContext(Dispatchers.Main) {
+                                onProgress(done.addAndGet(chunk.size), entries.size)
+                            }
+                            delay(GAP_MS)
+                            continue
+                        }
+                        for (entry in chunk) {
+                            val translated = ask(context, entry.value, code)
+                            if (translated == null) {
+                                lost.compareAndSet(null, IllegalStateException("no answer for ${entry.key}"))
+                                break
+                            }
+                            out[entry.key] = translated
+                            withContext(Dispatchers.Main) { onProgress(done.incrementAndGet(), entries.size) }
+                            delay(GAP_MS)
+                        }
                     }
                 }
             }
@@ -432,6 +1003,9 @@ object UiText {
     /** Requests in flight at once, and the breath taken between two of them. */
     private const val WORKERS = 3
     private const val GAP_MS = 100L
+
+    /** Lines one request may carry when a whole pack is being fetched. */
+    private const val PACK_BATCH = 8
 
     /** Forgets a pack — the arrow's way back after a bad download. */
     fun remove(context: Context, code: String) {
@@ -481,22 +1055,69 @@ object UiText {
     /**
      * The pack on the phone, read once and kept. A file written by an older
      * version of the list counts as absent, which is what brings the arrow back.
+     *
+     * Only the phone is read. A language that came written out by hand in the
+     * APK ([seed]) is not the pack: it is what the fetch of that language is
+     * made from, so a language is made the same way every time — through
+     * [download], which says it is happening in the corner — and there is no
+     * second kind of pack that is here before anything has run.
      */
     private fun pack(context: Context, code: String): Map<String, String> {
         if (code == "en" || code.isBlank()) return emptyMap()
         cache[code]?.let { return it }
         val file = file(context, code)
-        if (!file.exists()) return emptyMap()
-        val loaded = runCatching {
-            val root = JSONObject(file.readText())
-            if (root.optInt("v", 0) != VERSION) return@runCatching emptyMap<String, String>()
-            val strings = root.optJSONObject("strings") ?: return@runCatching emptyMap<String, String>()
-            val map = HashMap<String, String>()
-            strings.keys().forEach { key -> map[key] = strings.optString(key) }
-            map
-        }.getOrDefault(emptyMap())
-        cache[code] = loaded
-        return loaded
+        val loaded = if (file.exists()) {
+            runCatching { file.readText() }.getOrNull()?.let { read(it, code) }
+        } else null
+        val answer = loaded ?: emptyMap()
+        cache[code] = answer
+        return answer
+    }
+
+    /** A pack's JSON as words, or null when it was written by another version. */
+    private fun read(json: String, code: String): Map<String, String>? = runCatching {
+        val root = JSONObject(json)
+        if (root.optInt("v", 0) != VERSION) return@runCatching null
+        val strings = root.optJSONObject("strings") ?: return@runCatching null
+        val map = HashMap<String, String>()
+        strings.keys().forEach { key ->
+            val value = strings.optString(key)
+            // A pack is not trusted blindly: a line answered in a script the
+            // language does not use is a mistake from somebody else's
+            // translation memory, and it reads as noise in the middle of a
+            // page. Such a line is dropped, and its English stands.
+            if (value.isNotBlank() && TranslateNet.fitsTarget(code, value)) map[key] = value
+        }
+        map
+    }.getOrNull()
+
+    /**
+     * Whether [code]'s words come written out by hand in this build. Such a
+     * language needs no connection and no engine: [download] copies the written
+     * lines onto the phone, which is why a phone that has German here has it
+     * offline from the first frame after the copy.
+     */
+    fun seeded(context: Context, code: String): Boolean = !seed(context, code).isNullOrEmpty()
+
+    /**
+     * The lines that came written out by hand in the APK for [code], if this
+     * build carries any.
+     *
+     * German is one, and it is here rather than in `ui` because it is not a
+     * pack: a machine engine is not good enough for the app's own voice — it
+     * rendered "Text access" as `Text "kein Zugriff"` and "Clear all" as a
+     * filter reset — so those lines were written out and checked, and the fetch
+     * reads them instead of asking. Read once and kept: the file does not change
+     * while the app runs.
+     */
+    private fun seed(context: Context, code: String): Map<String, String>? {
+        seeds[code]?.let { return it }
+        if (code in seedless) return null
+        val written = runCatching {
+            context.assets.open("ui-seed/$code.json").bufferedReader().use { it.readText() }
+        }.getOrNull()?.let { read(it, code) }
+        if (written == null) seedless += code else seeds[code] = written
+        return written
     }
 
     private fun write(context: Context, code: String, strings: Map<String, String>) {
@@ -529,9 +1150,12 @@ object UiText {
      * download could fail on a phone that was plainly online — and the page
      * said the download could not be made for no reason the person could act on.
      */
-    private fun ask(line: String, code: String): String? = runCatching {
+    private fun askRemote(line: String, code: String): String? = runCatching {
         val body = TranslateNet.ask(
             TranslateNet.params(query = line, target = code, source = "en", reading = false),
+            text = line,
+            target = code,
+            source = "en",
         ) ?: return@runCatching null
         val segments = JSONArray(body).optJSONArray(0) ?: return@runCatching null
         val text = StringBuilder()
@@ -542,4 +1166,123 @@ object UiText {
         }
         text.toString().trim().ifEmpty { null }
     }.getOrNull()
+
+    /**
+     * One line through the phone's own translation model, or null when the pair
+     * has no model or it did not arrive in time.
+     *
+     * This is the third engine, and the one that makes a pick possible on a
+     * network that serves neither of the other two: both remote services can be
+     * refusing this address at once — Google by redirect, MyMemory when its
+     * anonymous allowance for the day is gone — and "the service didn't answer"
+     * then reads as a fault in the app, on a phone with a full signal. ML Kit
+     * keeps the model on the phone once fetched, so it also answers with nothing
+     * connected after that.
+     */
+    private val deviceLock = Mutex()
+
+    /** Languages whose model is on the phone, so a line is a local call. */
+    private val deviceReady = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Languages whose model could not be fetched this run. Asked once, not
+     * per line: a model that will not download must not hold up a page for a
+     * minute for every line it shows, which is what an "endless" spinner was.
+     */
+    private val deviceDead = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * One translator per language, kept: building one per line meant loading
+     * the model from disk for every sentence, which turned a page of thirty
+     * lines into half a minute of nothing.
+     */
+    private val deviceClients = ConcurrentHashMap<String, com.google.mlkit.nl.translate.Translator>()
+
+    private fun deviceClient(code: String): com.google.mlkit.nl.translate.Translator? {
+        deviceClients[code]?.let { return it }
+        val target = Languages.forModel(code) ?: return null
+        val options = TranslatorOptions.Builder()
+            .setSourceLanguage("en")
+            .setTargetLanguage(target)
+            .build()
+        val fresh = runCatching { Translation.getClient(options) }.getOrNull() ?: return null
+        val kept = deviceClients.putIfAbsent(code, fresh)
+        if (kept != null) {
+            runCatching { fresh.close() }
+            return kept
+        }
+        return fresh
+    }
+
+    private suspend fun askOnDevice(line: String, code: String): String? =
+        withContext(Dispatchers.Default) {
+            if (code in deviceDead) return@withContext null
+            if (!warmDevice(code)) return@withContext null
+            // One line at a time on the shared model: it is not a service, and
+            // a burst of parallel calls only queues behind the same lock.
+            deviceLock.withLock { deviceLine(line, code) }
+        }
+
+    /**
+     * The model for [code], fetched once and remembered — true when it is on
+     * the phone. The first call is the download, and it is the only one that
+     * is allowed to take a minute.
+     */
+    private suspend fun warmDevice(code: String): Boolean {
+        if (code in deviceReady) return true
+        val client = deviceClient(code) ?: return false
+        var ready = false
+        deviceLock.withLock {
+            if (code in deviceReady) {
+                ready = true
+                return@withLock
+            }
+            try {
+                ready = withTimeoutOrNull(MODEL_TIMEOUT_MS) {
+                    client.downloadModelIfNeeded(DownloadConditions.Builder().build()).await()
+                    true
+                } ?: false
+            } catch (error: Throwable) {
+                Log.d("LucidUi", "on-device $code model failed: $error")
+            }
+        }
+        if (ready) deviceReady += code else deviceDead += code
+        Log.d("LucidUi", "device $code ready=$ready")
+        return ready
+    }
+
+    private suspend fun deviceLine(line: String, code: String): String? {
+        val client = deviceClient(code) ?: return null
+        return try {
+            withTimeoutOrNull(LINE_TIMEOUT_MS) {
+                client.translate(line).await()
+            }?.takeIf { it.isNotBlank() && TranslateNet.fitsTarget(code, it) }
+        } catch (error: Throwable) {
+            Log.d("LucidUi", "on-device $code failed: $error")
+            null
+        }
+    }
+
+    /**
+     * [line] in [code], from any engine that will answer: the network first,
+     * because its text reads better, and the phone's own model when neither
+     * remote service does. An answer in the wrong script is not an answer, so a
+     * remote reply is checked before it is taken.
+     */
+    private suspend fun ask(context: Context, line: String, code: String): String? {
+        val remote = askRemote(line, code)
+        if (remote != null && TranslateNet.fitsTarget(code, remote)) return remote
+        return askOnDevice(line, code) ?: remote
+    }
+
+    /**
+     * How long a first-use model may take. Generous on purpose: it is tens of
+     * megabytes, and the phone that needs this is the one on a network the
+     * remote engines refuse. Paid once per language, never per line.
+     */
+    private const val MODEL_TIMEOUT_MS = 60_000L
+
+    /** One line on a model already on the phone is a local call, not a wait. */
+    private const val LINE_TIMEOUT_MS = 8_000L
+
 }

@@ -5,9 +5,9 @@
     android:background="@drawable/app_bg"
     android:orientation="vertical"
     android:paddingStart="26dp"
-    android:paddingTop="18dp"
+    android:paddingTop="20dp"
     android:paddingEnd="26dp"
-    android:paddingBottom="16dp">
+    android:paddingBottom="20dp">
 
     <!-- The language the lens reads into, in the corner the main screen keeps
          its chip in, named in its own language: someone who picked Japanese is
@@ -17,6 +17,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="top"
+        android:minHeight="34dp"
         android:orientation="horizontal">
 
         <LinearLayout
@@ -24,29 +25,51 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/welcomeLang"
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:background="@drawable/btn_ghost"
-                android:fontFamily="@font/lucid_sans"
-                android:gravity="center"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="English"
-                android:textColor="@color/screen_ink"
-                android:textSize="10.5sp" />
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/welcomeLang"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:background="@drawable/btn_ghost"
+                    android:fontFamily="@font/lucid_sans"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="English"
+                    android:textColor="@color/screen_ink"
+                    android:textSize="10.5sp" />
+
+                <ProgressBar
+                    android:id="@+id/welcomeLangSpin"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginStart="10dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/screen_accent"
+                    android:visibility="gone" />
+            </LinearLayout>
 
             <!-- Translating, or the reason it cannot be: the words under this
                  chip are the pack's, so the chip must not claim a language the
-                 page is not yet written in. -->
+                 page is not yet written in. Once the page is in it, the same
+                 line offers to keep the language here for offline use. -->
+            <!-- Two lines at most, as on the tour: the corner explains a wait,
+                 it is not a paragraph. -->
             <TextView
                 android:id="@+id/welcomeLangState"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
                 android:fontFamily="@font/lucid_sans"
                 android:lineSpacingMultiplier="1.2"
+                android:maxLines="2"
                 android:maxWidth="230dp"
                 android:textColor="@color/screen_faint"
                 android:textSize="9.5sp"

@@ -675,7 +675,7 @@ class LensService : Service() {
             manager.deleteNotificationChannel(LEGACY_CHANNEL_ID)
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                getString(R.string.notif_channel),
+                UiText.line(this, "Lens session"),
                 NotificationManager.IMPORTANCE_MIN,
             ).apply {
                 setShowBadge(false)
@@ -703,15 +703,15 @@ class LensService : Service() {
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_loop)
-            .setContentTitle(getString(R.string.notif_title))
-            .setContentText(getString(R.string.notif_text))
+            .setContentTitle(UiText.line(this, "Lens is on"))
+            .setContentText(UiText.line(this, "Tap the lens over any text to translate it."))
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(false)
             .setPriority(NotificationCompat.PRIORITY_MIN)
             .setContentIntent(openApp)
-            .addAction(0, getString(R.string.notif_stop), stopAction)
+            .addAction(0, UiText.line(this, "Turn off"), stopAction)
             .build()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -1192,7 +1192,7 @@ class LensService : Service() {
             // through a window only PEEK_HEIGHT_DP tall.
             clipChildren = true
             clipToPadding = true
-            contentDescription = getString(R.string.lens_close)
+            contentDescription = UiText.line(this@LensService, "Drop the lens here to turn it off")
             elevation = dp(10).toFloat()
             alpha = 0f
         }
@@ -2759,7 +2759,7 @@ class LensService : Service() {
         val panel = LanguagePicker.build(
             lensContext(),
             current,
-            title = if (pickTarget) "TRANSLATE INTO" else "READ AS",
+            title = UiText.line(this, if (pickTarget) "TRANSLATE INTO" else "READ AS"),
             includeAuto = !pickTarget,
             // The sheet is a non-focusable overlay: the keyboard cannot reach
             // it, so here the list is a plain scroll.
@@ -2850,11 +2850,11 @@ class LensService : Service() {
         if (source.isBlank()) return
 
         ensureCard()
-        cardStatus?.text = "TRANSLATING"
+        cardStatus?.text = UiText.line(this, "TRANSLATING")
         cardStatus?.setTextColor(lensColor(R.color.card_accent))
-        cardBody?.text = "Translating…"
+        cardBody?.text = UiText.line(this, "Translating…")
         cardBody?.setTextColor(lensColor(R.color.card_muted))
-        cardDst?.text = "${Languages.label(target)}  ▾"
+        cardDst?.text = UiText.line(this, "%s  ▾", Languages.label(target))
         cardFoot?.visibility = View.GONE
         showSpinner()
         setBusy(true)
@@ -2874,7 +2874,7 @@ class LensService : Service() {
 
             if (outcome.error != null) {
                 stopSpinner()
-                cardStatus?.text = "COULDN'T SWITCH"
+                cardStatus?.text = UiText.line(this@LensService, "COULDN'T SWITCH")
                 cardStatus?.setTextColor(lensColor(R.color.card_danger))
                 cardBody?.text = outcome.error
                 cardBody?.setTextColor(lensColor(R.color.card_muted))
@@ -2896,9 +2896,9 @@ class LensService : Service() {
         setPinned(false, quiet = true)
         stopSpeaking()
         cardSpeechText = ""
-        cardStatus?.text = "READING"
+        cardStatus?.text = UiText.line(this, "READING")
         cardStatus?.setTextColor(lensColor(R.color.card_accent))
-        cardBody?.text = "Reading…"
+        cardBody?.text = UiText.line(this, "Reading…")
         cardBody?.setTextColor(lensColor(R.color.card_muted))
         cardLangRow?.visibility = View.GONE
         cardOriginal?.visibility = View.GONE
@@ -2913,8 +2913,8 @@ class LensService : Service() {
 
     private fun updateScanningPhase(phase: String) {
         val translating = phase == "Translating" || phase == "Trying online"
-        cardStatus?.text = if (translating) "TRANSLATING" else "READING"
-        cardBody?.text = if (translating) "Translating…" else "Reading…"
+        cardStatus?.text = UiText.line(this, if (translating) "TRANSLATING" else "READING")
+        cardBody?.text = if (translating) UiText.line(this, "Translating…") else UiText.line(this, "Reading…")
         showSpinner()
         card?.post { positionCard() }
     }
@@ -2949,9 +2949,12 @@ class LensService : Service() {
         if (outcome.empty) {
             ensureCard()
             stopSpinner()
-            cardStatus?.text = "NOTHING FOUND"
+            cardStatus?.text = UiText.line(this, "NOTHING FOUND")
             cardStatus?.setTextColor(lensColor(R.color.card_warn))
-            cardBody?.text = "No readable text in the frame.\nDrag the lens over a message or caption and tap it again."
+            cardBody?.text = UiText.line(
+                this,
+                "No readable text in the frame.\nDrag the lens over a message or caption and tap it again.",
+            )
             cardBody?.setTextColor(lensColor(R.color.card_muted))
             cardLangRow?.visibility = View.GONE
             cardOriginal?.visibility = View.GONE
@@ -2966,7 +2969,11 @@ class LensService : Service() {
         ensureCard()
         stopSpinner()
 
-        cardStatus?.text = if (outcome.sameLanguage) "ALREADY ${Languages.label(target).uppercase(Locale.ROOT)}" else "TRANSLATED"
+        cardStatus?.text = if (outcome.sameLanguage) {
+            UiText.line(this, "ALREADY %s", Languages.label(target).uppercase(Locale.ROOT))
+        } else {
+            UiText.line(this, "TRANSLATED")
+        }
         cardStatus?.setTextColor(lensColor(R.color.card_muted))
 
         cardSourceText = outcome.source
@@ -2981,11 +2988,11 @@ class LensService : Service() {
         val pin = sourcePin()
         val heard = outcome.detected
         cardSrc?.text = when {
-            pin != null -> "${Languages.short(pin)}  ▾"
-            heard != null -> "Auto recognize (${Languages.short(heard)})  ▾"
-            else -> "Auto recognize  ▾"
+            pin != null -> UiText.line(this, "%s  ▾", Languages.short(pin))
+            heard != null -> UiText.line(this, "Auto recognize (%s)  ▾", Languages.short(heard))
+            else -> UiText.line(this, "Auto recognize  ▾")
         }
-        cardDst?.text = "${Languages.label(target)}  ▾"
+        cardDst?.text = UiText.line(this, "%s  ▾", Languages.label(target))
         // A muted chip marks a target that differs from the saved setting.
         cardDst?.background = ContextCompat.getDrawable(
             this,
@@ -3330,7 +3337,7 @@ class LensService : Service() {
                 pm.getApplicationLabel(pm.getApplicationInfo(own, 0)).toString()
             }.getOrNull()
         }
-        return name ?: "this app"
+        return name ?: UiText.line(this, "this app")
     }
 
     /**
@@ -3352,7 +3359,7 @@ class LensService : Service() {
     private fun renderError(message: String) {
         ensureCard()
         stopSpinner()
-        cardStatus?.text = "TROUBLE"
+        cardStatus?.text = UiText.line(this, "TROUBLE")
         cardStatus?.setTextColor(lensColor(R.color.card_danger))
         cardMore?.visibility = View.GONE
         cardStepRow?.visibility = View.GONE
@@ -3401,7 +3408,8 @@ class LensService : Service() {
         cardPin?.imageTintList = ColorStateList.valueOf(
             lensColor(if (on) R.color.card_accent else R.color.card_faint),
         )
-        cardPin?.contentDescription = if (on) "Unpin the card" else "Pin the card"
+        cardPin?.contentDescription =
+            UiText.line(this, if (on) "Unpin the card" else "Pin the card")
         if (!quiet) {
             toast(UiText.line(this, if (on) "Pinned — press ✕ to close" else "Unpinned"))
         }
@@ -3482,7 +3490,7 @@ class LensService : Service() {
             lensColor(if (on) R.color.card_accent else R.color.card_muted),
         )
         cardSpeak?.contentDescription =
-            if (on) "Stop reading aloud" else "Speak the translation"
+            UiText.line(this, if (on) "Stop reading aloud" else "Speak the translation")
     }
 
     private fun stopSpeaking() {

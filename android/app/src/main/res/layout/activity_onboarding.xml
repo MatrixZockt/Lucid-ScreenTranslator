@@ -5,9 +5,9 @@
     android:background="@drawable/app_bg"
     android:orientation="vertical"
     android:paddingStart="26dp"
-    android:paddingTop="18dp"
+    android:paddingTop="20dp"
     android:paddingEnd="26dp"
-    android:paddingBottom="18dp">
+    android:paddingBottom="20dp">
 
     <!-- The app's language, in the corner, in that language's own name:
          "日本語", not "Japanese". It is the one switch for the language: the
@@ -18,36 +18,61 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="top"
+        android:minHeight="34dp"
         android:orientation="horizontal">
 
         <!-- The chip and the one line that explains it: a language being
-             fetched, or the reason it cannot be. Nothing is said while the
-             words are already on the phone. -->
+             translated, or the reason it cannot be. Nothing is said while the
+             words are already on the phone. The spinner beside the chip is the
+             wait said twice — the words under it can be read as a footnote,
+             and a page filling itself in is a couple of seconds of English. -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/obLang"
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="30dp"
-                android:background="@drawable/btn_ghost"
-                android:fontFamily="@font/lucid_sans"
-                android:gravity="center"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="English"
-                android:textColor="@color/screen_ink"
-                android:textSize="10.5sp" />
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
+                <TextView
+                    android:id="@+id/obLang"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:background="@drawable/btn_ghost"
+                    android:fontFamily="@font/lucid_sans"
+                    android:gravity="center"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="English"
+                    android:textColor="@color/screen_ink"
+                    android:textSize="10.5sp" />
+
+                <ProgressBar
+                    android:id="@+id/obLangSpin"
+                    style="?android:attr/progressBarStyleSmall"
+                    android:layout_width="16dp"
+                    android:layout_height="16dp"
+                    android:layout_marginStart="10dp"
+                    android:indeterminate="true"
+                    android:indeterminateTint="@color/screen_accent"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Two lines at most: the corner explains a wait, it is not a
+                 paragraph, and a line that grew to four on a narrow phone
+                 would push the drawn handset up the page. -->
             <TextView
                 android:id="@+id/obLangState"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="5dp"
+                android:layout_marginTop="6dp"
+                android:ellipsize="end"
                 android:fontFamily="@font/lucid_sans"
                 android:lineSpacingMultiplier="1.2"
+                android:maxLines="2"
                 android:maxWidth="230dp"
                 android:textColor="@color/screen_faint"
                 android:textSize="9.5sp"
@@ -66,14 +91,14 @@
              phone — belongs in Settings, with the rest of the switchboard. -->
         <ImageView
             android:id="@+id/obTheme"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_marginEnd="8dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginEnd="10dp"
             android:background="@drawable/btn_ghost"
             android:clickable="true"
             android:contentDescription="Switch the theme"
             android:focusable="true"
-            android:padding="7dp"
+            android:padding="8dp"
             android:src="@drawable/ic_moon" />
 
         <!-- Out of the tour at any page: a small word in the corner, not a
@@ -81,7 +106,7 @@
         <TextView
             android:id="@+id/obSkip"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
+            android:layout_height="34dp"
             android:background="@drawable/btn_ghost"
             android:fontFamily="@font/lucid_sans"
             android:gravity="center"
@@ -98,14 +123,14 @@
         android:id="@+id/obScene"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="10dp"
         android:layout_weight="1" />
 
     <TextView
         android:id="@+id/obTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="16dp"
         android:fontFamily="@font/lucid_sans"
         android:letterSpacing="-0.02"
         android:textColor="@color/screen_ink"
@@ -116,7 +141,7 @@
         android:id="@+id/obBody"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="8dp"
         android:fontFamily="@font/lucid_sans"
         android:lineSpacingMultiplier="1.42"
         android:textColor="@color/screen_muted"
@@ -126,14 +151,14 @@
         android:id="@+id/obDots"
         android:layout_width="match_parent"
         android:layout_height="8dp"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="16dp"
         android:gravity="center_vertical"
         android:orientation="horizontal" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="16dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 

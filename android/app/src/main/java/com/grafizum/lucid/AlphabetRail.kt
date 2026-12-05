@@ -49,6 +49,12 @@ class AlphabetRail @JvmOverloads constructor(
     /** Called on every letter the finger slides over, not only on release. */
     var onLetter: ((Char) -> Unit)? = null
 
+    /**
+     * Called when the finger lifts or the band takes the touch away, so the one
+     * thing that was shown for the gesture can be taken back down.
+     */
+    var onRelease: (() -> Unit)? = null
+
     private val accent = ContextCompat.getColor(context, R.color.card_accent)
     private val muted = ContextCompat.getColor(context, R.color.card_faint)
 
@@ -115,6 +121,7 @@ class AlphabetRail @JvmOverloads constructor(
                 pressed = null
                 invalidate()
                 isPressed = false
+                onRelease?.invoke()
                 performClick()
                 return true
             }
@@ -123,6 +130,7 @@ class AlphabetRail @JvmOverloads constructor(
                 pressed = null
                 invalidate()
                 isPressed = false
+                onRelease?.invoke()
                 return true
             }
         }

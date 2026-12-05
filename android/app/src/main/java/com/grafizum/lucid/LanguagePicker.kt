@@ -45,6 +45,7 @@ object LanguagePicker {
         title: String = "TRANSLATE INTO",
         includeAuto: Boolean = false,
         searchable: Boolean = true,
+        bandCornerDp: Float = 18f,
         onPick: (Languages.Lang) -> Unit,
     ): View {
         val density = context.resources.displayMetrics.density
@@ -145,6 +146,7 @@ object LanguagePicker {
         column.addView(
             DottedBand(context).apply {
                 setPadding(dp(12), dp(11), dp(12), dp(10))
+                cornerDp = bandCornerDp
                 addView(
                     titleRow,
                     LinearLayout.LayoutParams(
